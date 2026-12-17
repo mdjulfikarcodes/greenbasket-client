@@ -70,7 +70,36 @@ greenbasket-client/
 
 ---
 
-## 5. Future Development Phases
+## 5. Shared Layout Component Architecture (Navbar & Footer)
+
+The global navigation header and footer are separated into independent, single-responsibility component modules under `src/components/shared/`, backed by shared TypeScript interfaces (`src/types/navigation.ts`), navigation constants (`src/constants/navigation.ts`), and route helpers (`src/lib/navigation.ts`).
+
+### Directory Structure
+
+```text
+src/components/shared/
+├── navbar/
+│   ├── Navbar.tsx           # Sticky top wrapper, brand logo, cart badge, auth/mobile orchestration
+│   ├── DesktopNav.tsx       # Desktop navigation links (Home, Shop, conditional Dashboard)
+│   ├── MobileNav.tsx        # Responsive Sheet drawer menu with links, cart badge, and auth actions
+│   ├── ProfileDropdown.tsx  # Authenticated user DropdownMenu (Profile, Dashboard, Logout)
+│   └── index.ts             # Barrel exports for Navbar module
+└── footer/
+    ├── Footer.tsx           # Main footer wrapper, brand summary, and copyright bar
+    ├── FooterLinks.tsx      # Quick Navigation and Customer Support link columns
+    ├── FooterSocials.tsx    # Social media icon links (Facebook, Instagram, LinkedIn, X)
+    └── index.ts             # Barrel exports for Footer module
+```
+
+### Implementation Details
+
+- **shadcn/ui Primitives Used:** `Button` (`src/components/ui/button.tsx`), `Badge` (`src/components/ui/badge.tsx`), `DropdownMenu` (`src/components/ui/dropdown-menu.tsx`), `Sheet` (`src/components/ui/sheet.tsx`), and `Separator` (`src/components/ui/separator.tsx`), all built on `@base-ui/react` with `lucide-react` icons.
+- **Navbar States & Props:** `Navbar` accepts optional `user` (`NavbarUser | null`), `cartItemCount` (`number`), and `onLogout` (`() => void`) props so it works immediately in guest mode (`cartItemCount = 0`) and supports logged-in `Dashboard` + `ProfileDropdown` states without deep prop drilling. Active route styling is resolved via `usePathname()` and `isNavLinkActive()`.
+- **Layout Integration:** `src/app/layout.tsx` imports `Navbar` from `@/components/shared/navbar` (wrapped in `Suspense` for Next.js 16 `cacheComponents` compatibility with `usePathname`) and `Footer` from `@/components/shared/footer`.
+
+---
+
+## 6. Future Development Phases
 
 - **Phase 1 — Core Foundation & Layout**: Shared API client (`src/lib/`), auth/cart providers (`src/providers/`), shared shell components (`Navbar`, `Footer`), and UI primitives in `src/components/ui/`.
 - **Phase 2 — Authentication & User Accounts**: Login, registration, session handling, and protected route patterns.
@@ -80,11 +109,11 @@ greenbasket-client/
 
 ---
 
-## 6. Assignment-10 Requirements Checklist
+## 7. Assignment-10 Requirements Checklist
 
 > Note: An Assignment-10 PDF was not present in the workspace during initialization. Update the feature-specific items below once the Assignment-10 PDF is available.
 
-### Infrastructure & Setup (Completed in Step 2)
+### Infrastructure & Layout (Completed)
 - [x] Next.js App Router initialized in `greenbasket-client` with `src/` and `@/*` alias
 - [x] TypeScript strict mode (`"strict": true`) configured
 - [x] Tailwind CSS v4 configured in `src/app/globals.css`
@@ -94,6 +123,7 @@ greenbasket-client/
 - [x] Base directory structure (`components/`, `hooks/`, `lib/`, `services/`, `types/`, `constants/`, `providers/`, `public/images/`, `docs/`)
 - [x] `.env.local.example` created with `NEXT_PUBLIC_API_URL=http://localhost:5000/api`
 - [x] Project documentation created at `docs/PROJECT_DOCUMENTATION.md`
+- [x] Modular `Navbar` and `Footer` component suites built and integrated into `src/app/layout.tsx`
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
 - [ ] Review Assignment-10 PDF specification and add exact page/route/role requirements
