@@ -99,21 +99,35 @@ src/components/shared/
 
 ---
 
-## 6. Future Development Phases
+## 6. Authentication Pages (`/login` & `/register` — UI Only)
+
+The `/login` and `/register` routes provide static, responsive UI interfaces built with `shadcn/ui` (`Card`, `Input`, `Label`, `Button`, `Separator`), Tailwind CSS, and `lucide-react` icons, styled in GreenBasket's white and forest-green theme. No authentication logic, form submission, validation, OAuth, or redirect behavior is currently wired.
+
+### Page Files
+
+```text
+src/app/
+├── login/page.tsx       # Login UI (Email, Password + Show/Hide toggle, Forgot Password text, Login & Google buttons, Register link)
+└── register/page.tsx    # Registration UI (Full Name, Email, Photo URL, Password + Show/Hide toggle, Role cards, Register & Google buttons, Login link)
+```
+
+---
+
+## 7. Future Development Phases
 
 - **Phase 1 — Core Foundation & Layout**: Shared API client (`src/lib/`), auth/cart providers (`src/providers/`), shared shell components (`Navbar`, `Footer`), and UI primitives in `src/components/ui/`.
-- **Phase 2 — Authentication & User Accounts**: Login, registration, session handling, and protected route patterns.
+- **Phase 2 — Authentication & User Accounts**: Implement authentication logic, form validation, OAuth integration, and session handling against `greenbasket-server`.
 - **Phase 3 — Catalog & Storefront**: Product listing, search, filtering, categories, and product detail views.
 - **Phase 4 — Cart, Checkout & Orders**: Persistent cart state, checkout flow, order summary, and order history.
 - **Phase 5 — Role-Based Dashboards & Polish**: Customer/seller/admin dashboards, responsive QA, error/loading states, and production build verification.
 
 ---
 
-## 7. Assignment-10 Requirements Checklist
+## 8. Assignment-10 Requirements Checklist
 
 > Note: An Assignment-10 PDF was not present in the workspace during initialization. Update the feature-specific items below once the Assignment-10 PDF is available.
 
-### Infrastructure & Layout (Completed)
+### Infrastructure, Layout & Auth UI (Completed)
 - [x] Next.js App Router initialized in `greenbasket-client` with `src/` and `@/*` alias
 - [x] TypeScript strict mode (`"strict": true`) configured
 - [x] Tailwind CSS v4 configured in `src/app/globals.css`
@@ -124,9 +138,10 @@ src/components/shared/
 - [x] `.env.local.example` created with `NEXT_PUBLIC_API_URL=http://localhost:5000/api`
 - [x] Project documentation created at `docs/PROJECT_DOCUMENTATION.md`
 - [x] Modular `Navbar` and `Footer` component suites built and integrated into `src/app/layout.tsx`
+- [x] Responsive `/login` and `/register` UI pages implemented without authentication logic
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
-- [ ] Review Assignment-10 PDF specification and add exact page/route/role requirements
-- [ ] Implement API client and backend integration against `greenbasket-server`
-- [ ] Build authentication, storefront, cart/checkout, and dashboard pages
+- [ ] Review Assignment-10 PDF specification and verify any additional route/role details
+- [ ] Implement authentication, validation, and backend integration against `greenbasket-server`
+- [ ] Build storefront, cart/checkout, and role-based dashboard pages
 - [ ] Complete end-to-end testing and production build validation
