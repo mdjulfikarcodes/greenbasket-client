@@ -8,9 +8,13 @@ import { getVisibleNavLinks, isNavLinkActive } from "@/lib/navigation";
 
 interface DesktopNavProps {
   isAuthenticated: boolean;
+  dashboardHref?: string | null;
 }
 
-export function DesktopNav({ isAuthenticated }: DesktopNavProps) {
+export function DesktopNav({
+  isAuthenticated,
+  dashboardHref,
+}: DesktopNavProps) {
   const pathname = usePathname();
   const links = getVisibleNavLinks(isAuthenticated);
 
@@ -20,12 +24,14 @@ export function DesktopNav({ isAuthenticated }: DesktopNavProps) {
       className="hidden items-center gap-1 md:flex"
     >
       {links.map((link) => {
-        const isActive = isNavLinkActive(pathname, link.href);
+        const href =
+          link.requiresAuth && dashboardHref ? dashboardHref : link.href;
+        const isActive = isNavLinkActive(pathname, href);
 
         return (
           <Link
             key={link.href}
-            href={link.href}
+            href={href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
               "relative rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-200",

@@ -79,10 +79,11 @@ The global navigation header and footer are separated into independent, single-r
 ```text
 src/components/shared/
 ├── navbar/
-│   ├── Navbar.tsx           # Sticky top wrapper, brand logo, cart badge, auth/mobile orchestration
-│   ├── DesktopNav.tsx       # Desktop navigation links (Home, Shop, conditional Dashboard)
-│   ├── MobileNav.tsx        # Responsive Sheet drawer menu with links, cart badge, and auth actions
-│   ├── ProfileDropdown.tsx  # Authenticated user DropdownMenu (Profile, Dashboard, Logout)
+│   ├── Navbar.tsx           # Sticky top wrapper, brand logo, cart badge, Better Auth session state, logout
+│   ├── DesktopNav.tsx       # Desktop navigation links (Home, Shop, role-based Dashboard for authenticated users)
+│   ├── MobileNav.tsx        # Responsive Sheet drawer menu with links, cart badge, session state, and auth actions
+│   ├── ProfileDropdown.tsx  # Authenticated user DropdownMenu (avatar/image, name, role, Profile, Dashboard, Logout)
+│   ├── NavbarAvatar.tsx     # Shared profile image with initials fallback
 │   └── index.ts             # Barrel exports for Navbar module
 └── footer/
     ├── Footer.tsx           # Main footer wrapper, brand summary, and copyright bar
@@ -94,36 +95,119 @@ src/components/shared/
 ### Implementation Details
 
 - **shadcn/ui Primitives Used:** `Button` (`src/components/ui/button.tsx`), `Badge` (`src/components/ui/badge.tsx`), `DropdownMenu` (`src/components/ui/dropdown-menu.tsx`), `Sheet` (`src/components/ui/sheet.tsx`), and `Separator` (`src/components/ui/separator.tsx`), all built on `@base-ui/react` with `lucide-react` icons.
-- **Navbar States & Props:** `Navbar` accepts optional `user` (`NavbarUser | null`), `cartItemCount` (`number`), and `onLogout` (`() => void`) props so it works immediately in guest mode (`cartItemCount = 0`) and supports logged-in `Dashboard` + `ProfileDropdown` states without deep prop drilling. Active route styling is resolved via `usePathname()` and `isNavLinkActive()`.
-- **Layout Integration:** `src/app/layout.tsx` imports `Navbar` from `@/components/shared/navbar` (wrapped in `Suspense` for Next.js 16 `cacheComponents` compatibility with `usePathname`) and `Footer` from `@/components/shared/footer`.
+- **Navbar Authentication Integration:** `Navbar` uses the existing Better Auth client (`useSession`) to reactively derive the authenticated user and role from the backend session. While the session is loading it displays skeleton placeholders. Guests see Home, Shop, Login, Register, and the cart badge; authenticated users see Home, Shop, Dashboard, cart, and the `ProfileDropdown`, with Login/Register hidden. The Dashboard link and dropdown destination use `getDashboardPathForRole()` from `src/lib/roles.ts` (`ADMIN` → `/dashboard/admin`, `STORE_MANAGER` → `/dashboard/store-manager`, `NORMAL_USER` → `/dashboard/customer`) without duplicating role mapping logic. Logout uses Better Auth `signOut`, and the session atom updates the Navbar automatically without a manual refresh.
+- **Profile Dropdown & Mobile Navigation:** `ProfileDropdown` displays the user's profile image (initials fallback), name, email, role badge, Dashboard link, Profile link, and Logout action. `MobileNav` mirrors the same session-aware guest/authenticated states, shows the user's image/name/role, uses the role-based Dashboard link, closes the Sheet drawer after clicking any navigation link, and includes loading skeletons while the session is checked.
+- **Active Route Styling:** Active navigation styling is resolved via `usePathname()` and `isNavLinkActive()` against the resolved role-based Dashboard path.
+- **Layout Integration:** `src/app/layout.tsx` imports `Navbar` from `@/components/shared/navbar` (wrapped in `Suspense` for Next.js 16 `cacheComponents` compatibility with `usePathname`) and `Footer` from `@/components/shared/footer`. `Navbar` only requires the optional `cartItemCount` prop (default `0`) so existing cart behavior is unchanged.
 
 ---
 
-## 6. Authentication Pages (`/login` & `/register` — UI Only)
+## 6. Authentication Pages (`/login` & `/register`)
 
-The `/login` and `/register` routes provide static, responsive UI interfaces built with `shadcn/ui` (`Card`, `Input`, `Label`, `Button`, `Separator`), Tailwind CSS, and `lucide-react` icons, styled in GreenBasket's white and forest-green theme. No authentication logic, form submission, validation, OAuth, or redirect behavior is currently wired.
+The `/login` and `/register` routes use Better Auth client-only integration against the separate `greenbasket-server` backend. The frontend does not contain a Better Auth server, auth API route, or MongoDB connection.
 
-### Page Files
+### Better Auth Client & Utilities
 
 ```text
-src/app/
-├── login/page.tsx       # Login UI (Email, Password + Show/Hide toggle, Forgot Password text, Login & Google buttons, Register link)
-└── register/page.tsx    # Registration UI (Full Name, Email, Photo URL, Password + Show/Hide toggle, Role cards, Register & Google buttons, Login link)
+src/lib/
+├── auth-client.ts       # createAuthClient with NEXT_PUBLIC_AUTH_BASE_URL, credentials: "include", role additional field inference, and signIn/signUp/signOut/useSession/getSession exports
+└── auth-utils.ts        # Login/register form validation, safe redirect resolution, role-based home paths, and auth error message helpers
 ```
 
+### Login Page (`/login`)
+
+- Email and password inputs with inline validation and show/hide password toggle.
+- Loading state on submit buttons and toast notifications for success and errors.
+- Email login via Better Auth `signIn.email`.
+- Redirect after login: a valid local `redirect` / `callbackURL` query parameter takes priority; otherwise `ADMIN` redirects to `/dashboard/admin`, `STORE_MANAGER` redirects to `/dashboard/store-manager`, and `NORMAL_USER` redirects to `/dashboard/customer`.
+- Google sign-in via Better Auth `signIn.social` (`provider: "google"`).
+- Forgot Password remains a non-functional UI link because no password reset flow is configured.
+
+### Register Page (`/register`)
+
+- Full Name, Email, Photo URL, Password, and Role (`NORMAL_USER` / `STORE_MANAGER`) fields with inline validation errors.
+- Password rules: at least 6 characters, at least one uppercase letter, and at least one lowercase letter.
+- Show/hide password toggle, loading state, and success/error toast notifications.
+- Email registration via Better Auth `signUp.email` with `name`, `email`, `password`, `image`, and `role`.
+- Redirects to `/login` after successful registration.
+- Google social sign-in via Better Auth `signIn.social` (`provider: "google"`).
+
+### Environment Variable
+
+- `NEXT_PUBLIC_AUTH_BASE_URL` is required in `.env` and points to the backend Better Auth server.
+
+> Note: End-to-end authentication requires the separate `greenbasket-server` backend to configure Better Auth (MongoDB adapter, email/password, Google OAuth, trusted origin for the frontend, credentials/CORS, and the `role` user field).
+
 ---
 
-## 7. Future Development Phases
+## 7. Role-Based Dashboards
+
+Three separate role-based dashboard routes are protected by the authenticated Better Auth session. User roles are read from the backend session (`session.user.role`) only—never from URL parameters or frontend input.
+
+### Routes
+
+```text
+src/app/dashboard/
+├── layout.tsx             # Shared dashboard shell (session protection + responsive layout)
+├── page.tsx               # Detects session role and redirects to the role dashboard
+├── admin/page.tsx         # ADMIN dashboard overview
+├── store-manager/page.tsx # STORE_MANAGER dashboard overview
+└── customer/page.tsx      # NORMAL_USER dashboard overview
+```
+
+### Role Routing & Protection
+
+- `/dashboard` redirects authenticated users: `ADMIN` → `/dashboard/admin`, `STORE_MANAGER` → `/dashboard/store-manager`, `NORMAL_USER` → `/dashboard/customer`.
+- Unauthenticated users are redirected to `/login` with a `redirect` parameter for the requested dashboard route.
+- Accessing another role's dashboard renders an access-denied state with a link to the user's own dashboard and a logout action.
+- Logout uses Better Auth `signOut` and returns the user to `/login`.
+- Role helpers live in `src/lib/roles.ts` and login's post-auth redirect uses the same role-to-dashboard mapping.
+
+### Shared Dashboard Components
+
+```text
+src/components/dashboard/
+├── DashboardShell.tsx      # Client session guard, shell composition, logout handling, toast container
+├── DashboardSidebar.tsx    # Desktop sticky sidebar + mobile Sheet navigation drawer
+├── DashboardHeader.tsx     # Dashboard top bar with mobile menu trigger, title, user name, role, profile image
+├── DashboardProfile.tsx    # User avatar/name/role dropdown with logout
+├── DashboardStatCard.tsx   # Responsive statistics card + skeleton loading state
+├── DashboardCharts.tsx     # No-dependency bar chart panels prepared for analytics data with empty states
+└── DashboardStates.tsx     # API error/unavailable notices and access-denied state
+```
+
+### Dashboard Overviews
+
+- **Admin Dashboard (`/dashboard/admin`)**: Statistics for Total Customers, Total Store Managers, Total Stores, Total Products, Total Orders, Pending Orders, Delivered Orders, and Total Revenue. Navigation: Overview, Manage Store Managers, Manage Transactions, Admin Profile.
+- **Store Manager Dashboard (`/dashboard/store-manager`)**: Statistics for Total Products, Available Products, Low Stock Products, Out of Stock Products, Total Orders, Pending Orders, Completed Orders, and Total Sales. Navigation: Overview, My Store, Add Products, Manage Orders, Manager Profile.
+- **Customer Dashboard (`/dashboard/customer`)**: Statistics for Total Orders, Pending Orders, Completed Orders, Cancelled Orders, and Recent Orders, plus a Recent Orders table. Navigation: Overview, My Cart, Checkout, My Orders, Profile Management.
+
+### Overview API Service Preparation
+
+- `src/services/dashboard.ts` provides separate backend overview service functions:
+  - `getAdminDashboardOverview()` → `GET ${NEXT_PUBLIC_API_URL}/dashboard/admin/overview`
+  - `getStoreManagerDashboardOverview()` → `GET ${NEXT_PUBLIC_API_URL}/dashboard/store-manager/overview`
+  - `getCustomerDashboardOverview()` → `GET ${NEXT_PUBLIC_API_URL}/dashboard/customer/overview`
+- Requests use `credentials: "include"` and `cache: "no-store"`, and normalize either a direct overview object or a `{ data: ... }` wrapper.
+- `src/hooks/useDashboardOverview.ts` handles loading, success, retry, API error, and endpoint-unavailable states.
+- No hardcoded or mock statistics are used. Missing values render as `—`; unavailable endpoints (404) render an empty-state notice; failed requests render a clear API error state with a Retry action.
+- Dashboard types live in `src/types/dashboard.ts` and navigation configs in `src/constants/dashboard.ts`.
+- Chart components are prepared without adding a chart library; they display empty states until the backend returns chart series data.
+- Backend overview endpoints are still required in `greenbasket-server` for live statistics.
+
+---
+
+## 8. Future Development Phases
 
 - **Phase 1 — Core Foundation & Layout**: Shared API client (`src/lib/`), auth/cart providers (`src/providers/`), shared shell components (`Navbar`, `Footer`), and UI primitives in `src/components/ui/`.
-- **Phase 2 — Authentication & User Accounts**: Implement authentication logic, form validation, OAuth integration, and session handling against `greenbasket-server`.
+- **Phase 2 — Authentication & User Accounts**: Login and registration client functionality, validation, Better Auth client integration, and Google OAuth triggers are implemented; backend Better Auth configuration in `greenbasket-server` is still required before end-to-end authentication works.
 - **Phase 3 — Catalog & Storefront**: Product listing, search, filtering, categories, and product detail views.
 - **Phase 4 — Cart, Checkout & Orders**: Persistent cart state, checkout flow, order summary, and order history.
-- **Phase 5 — Role-Based Dashboards & Polish**: Customer/seller/admin dashboards, responsive QA, error/loading states, and production build verification.
+- **Phase 5 — Role-Based Dashboards & Polish**: Role-based dashboard routing, shared responsive dashboard layout, overview summary cards, loading/error/empty states, and analytics chart preparation are implemented; backend overview APIs and secondary dashboard features remain.
 
 ---
 
-## 8. Assignment-10 Requirements Checklist
+## 9. Assignment-10 Requirements Checklist
 
 > Note: An Assignment-10 PDF was not present in the workspace during initialization. Update the feature-specific items below once the Assignment-10 PDF is available.
 
@@ -138,10 +222,21 @@ src/app/
 - [x] `.env.local.example` created with `NEXT_PUBLIC_API_URL=http://localhost:5000/api`
 - [x] Project documentation created at `docs/PROJECT_DOCUMENTATION.md`
 - [x] Modular `Navbar` and `Footer` component suites built and integrated into `src/app/layout.tsx`
-- [x] Responsive `/login` and `/register` UI pages implemented without authentication logic
+- [x] Responsive `/login` and `/register` pages implemented
+- [x] Better Auth client configured in `src/lib/auth-client.ts` with `NEXT_PUBLIC_AUTH_BASE_URL`
+- [x] Login form validation, loading state, notifications, role/redirect routing, and Google sign-in trigger implemented
+- [x] Registration form validation, inline errors, loading state, notifications, `/login` redirect, and Google sign-in trigger implemented
+- [x] Role-based dashboard routes created (`/dashboard`, `/dashboard/admin`, `/dashboard/store-manager`, `/dashboard/customer`)
+- [x] `ADMIN`, `STORE_MANAGER`, and `NORMAL_USER` login redirects mapped to their dashboards
+- [x] Shared responsive dashboard layout, sidebar, header, profile dropdown, and Better Auth logout implemented
+- [x] Session protection, unauthenticated redirect to `/login`, and cross-role access denial implemented
+- [x] Admin, Store Manager, and Customer overview statistics cards and role-specific navigation implemented
+- [x] Dashboard overview API service functions, loading skeletons, empty/unavailable states, API error states with retry, and prepared chart components implemented
+- [x] Navbar integrated with Better Auth session state: reactive guest/authenticated views, role-based Dashboard links on desktop and mobile, profile dropdown with image/name/role/Dashboard/Logout, session loading skeletons, and Better Auth logout
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
 - [ ] Review Assignment-10 PDF specification and verify any additional route/role details
-- [ ] Implement authentication, validation, and backend integration against `greenbasket-server`
-- [ ] Build storefront, cart/checkout, and role-based dashboard pages
+- [ ] Configure and verify the Better Auth backend in `greenbasket-server` (database, email/password, Google OAuth, CORS/trusted origins, and `role` field)
+- [ ] Implement the backend dashboard overview endpoints consumed by `src/services/dashboard.ts`
+- [ ] Build storefront, cart/checkout, and secondary dashboard feature pages
 - [ ] Complete end-to-end testing and production build validation

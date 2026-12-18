@@ -1,14 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "cn";
 import { ShoppingBasket, ShoppingCart } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { AUTH_NAV_LINKS, BRAND_CONFIG } from "@/constants/navigation";
+import { signOut, useSession } from "@/lib/auth-client";
 import { isNavLinkActive } from "@/lib/navigation";
+import {
+  getDashboardPathForRole,
+  normalizeAppRole,
+} from "@/lib/roles";
 import type { NavbarUser } from "@/types/navigation";
 
 import { DesktopNav } from "./DesktopNav";
@@ -16,21 +22,56 @@ import { MobileNav } from "./MobileNav";
 import { ProfileDropdown } from "./ProfileDropdown";
 
 export interface NavbarProps {
-  user?: NavbarUser | null;
   cartItemCount?: number;
-  onLogout?: () => void;
 }
 
-export function Navbar({
-  user = null,
-  cartItemCount = 0,
-  onLogout,
-}: NavbarProps) {
+export function Navbar({ cartItemCount = 0 }: NavbarProps) {
   const pathname = usePathname();
-  const isAuthenticated = Boolean(user);
+  const router = useRouter();
+  const { data: session, isPending } = useSession();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const sessionUser = session?.user;
+  const role = normalizeAppRole(sessionUser?.role);
+  const isAuthenticated = Boolean(sessionUser);
+  const dashboardHref = getDashboardPathForRole(role) ?? "/dashboard";
+  const user: NavbarUser | null = sessionUser
+    ? {
+        name: sessionUser.name,
+        email: sessionUser.email,
+        avatarUrl: sessionUser.image ?? undefined,
+        role,
+      }
+    : null;
   const safeCartCount = Math.max(0, cartItemCount);
   const formattedCount = safeCartCount > 99 ? "99+" : safeCartCount;
   const isCartActive = isNavLinkActive(pathname, "/cart");
+
+  async function handleLogout() {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+
+    try {
+      const { error } = await signOut();
+
+      if (error) {
+        return;
+      }
+
+      if (pathname.startsWith("/dashboard")) {
+        router.replace("/login");
+      }
+
+      router.refresh();
+    } catch {
+      return;
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-neutral-200/80 bg-white/95 shadow-2xs backdrop-blur-md supports-[backdrop-filter]:bg-white/85">
@@ -52,7 +93,10 @@ export function Navbar({
           </div>
         </Link>
 
-        <DesktopNav isAuthenticated={isAuthenticated} />
+        <DesktopNav
+          isAuthenticated={isAuthenticated}
+          dashboardHref={dashboardHref}
+        />
 
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
@@ -78,8 +122,18 @@ export function Navbar({
           </Link>
 
           <div className="hidden items-center gap-2 md:flex">
-            {isAuthenticated && user ? (
-              <ProfileDropdown user={user} onLogout={onLogout} />
+            {isPending ? (
+              <>
+                <div className="h-9 w-20 animate-pulse rounded-lg bg-neutral-200/80" />
+                <div className="h-9 w-24 animate-pulse rounded-lg bg-neutral-200/80" />
+              </>
+            ) : isAuthenticated && user ? (
+              <ProfileDropdown
+                user={user}
+                dashboardHref={dashboardHref}
+                onLogout={handleLogout}
+                isLoggingOut={isLoggingOut}
+              />
             ) : (
               AUTH_NAV_LINKS.map((link) => {
                 const isRegister = link.href === "/register";
@@ -111,9 +165,12 @@ export function Navbar({
 
           <MobileNav
             isAuthenticated={isAuthenticated}
+            isAuthLoading={isPending}
             user={user}
+            dashboardHref={dashboardHref}
             cartItemCount={safeCartCount}
-            onLogout={onLogout}
+            onLogout={handleLogout}
+            isLoggingOut={isLoggingOut}
           />
         </div>
       </div>

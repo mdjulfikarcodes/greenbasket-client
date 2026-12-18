@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import {
   CheckCircle2,
   Eye,
   EyeOff,
   ImageIcon,
+  Loader2,
   Lock,
   Mail,
   ShoppingBag,
@@ -15,6 +17,7 @@ import {
   Store,
   User,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -28,8 +31,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Toaster } from "@/components/ui/sonner";
+import { signUp, signIn } from "@/lib/auth-client";
+import {
+  getAuthErrorMessage,
+  validateRegisterForm,
+  type FieldErrors,
+  type RegisterField,
+  type UserRole,
+} from "@/lib/auth-utils";
 
-type RoleChoice = "STORE_MANAGER" | "NORMAL_USER";
+type RoleChoice = UserRole;
+type PendingAction = "credentials" | "google" | null;
 
 const ROLE_OPTIONS: {
   value: RoleChoice;
@@ -52,10 +65,104 @@ const ROLE_OPTIONS: {
 ];
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<RoleChoice>("NORMAL_USER");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<FieldErrors<RegisterField>>({});
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const isSubmitting = pendingAction !== null;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
+
+    const validationErrors = validateRegisterForm({
+      fullName,
+      email,
+      photoUrl,
+      password,
+      role: selectedRole,
+    });
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
+    setPendingAction("credentials");
+
+    try {
+      const { error } = await signUp.email({
+        name: fullName.trim(),
+        email: email.trim(),
+        password,
+        image: photoUrl.trim(),
+        role: selectedRole,
+      });
+
+      if (error) {
+        toast.error(
+          getAuthErrorMessage(
+            error,
+            "Registration failed. Please check your details and try again."
+          )
+        );
+        return;
+      }
+
+      toast.success("Account created successfully. Please log in.");
+      router.push("/login");
+    } catch (error) {
+      toast.error(
+        getAuthErrorMessage(
+          error,
+          "Unable to reach the authentication server. Please try again."
+        )
+      );
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    if (isSubmitting) {
+      return;
+    }
+
+    setPendingAction("google");
+
+    try {
+      const { error } = await signIn.social({
+        provider: "google",
+        callbackURL: "/",
+      });
+
+      if (error) {
+        toast.error(
+          getAuthErrorMessage(error, "Google sign-in failed. Please try again.")
+        );
+      }
+    } catch (error) {
+      toast.error(
+        getAuthErrorMessage(
+          error,
+          "Unable to reach the authentication server. Please try again."
+        )
+      );
+    } finally {
+      setPendingAction(null);
+    }
+  }
 
   return (
+    <>
     <section className="relative flex flex-1 items-center justify-center overflow-hidden bg-neutral-50/70 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
       <div
         aria-hidden="true"
@@ -84,7 +191,7 @@ export default function RegisterPage() {
           </CardHeader>
 
           <CardContent className="space-y-5 px-6 pt-2 sm:px-8">
-            <div className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="register-full-name" className="text-neutral-800">
                   Full Name
@@ -100,8 +207,28 @@ export default function RegisterPage() {
                     autoComplete="name"
                     placeholder="Sarah Rahman"
                     className="h-10 pl-9"
+                    value={fullName}
+                    disabled={isSubmitting}
+                    aria-invalid={Boolean(errors.fullName)}
+                    aria-describedby={
+                      errors.fullName ? "register-full-name-error" : undefined
+                    }
+                    onChange={(event) => {
+                      setFullName(event.target.value);
+                      if (errors.fullName) {
+                        setErrors((prev) => ({ ...prev, fullName: undefined }));
+                      }
+                    }}
                   />
                 </div>
+                {errors.fullName ? (
+                  <p
+                    id="register-full-name-error"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    {errors.fullName}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -119,8 +246,28 @@ export default function RegisterPage() {
                     autoComplete="email"
                     placeholder="you@example.com"
                     className="h-10 pl-9"
+                    value={email}
+                    disabled={isSubmitting}
+                    aria-invalid={Boolean(errors.email)}
+                    aria-describedby={
+                      errors.email ? "register-email-error" : undefined
+                    }
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      if (errors.email) {
+                        setErrors((prev) => ({ ...prev, email: undefined }));
+                      }
+                    }}
                   />
                 </div>
+                {errors.email ? (
+                  <p
+                    id="register-email-error"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    {errors.email}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -137,8 +284,28 @@ export default function RegisterPage() {
                     type="url"
                     placeholder="https://example.com/avatar.jpg"
                     className="h-10 pl-9"
+                    value={photoUrl}
+                    disabled={isSubmitting}
+                    aria-invalid={Boolean(errors.photoUrl)}
+                    aria-describedby={
+                      errors.photoUrl ? "register-photo-url-error" : undefined
+                    }
+                    onChange={(event) => {
+                      setPhotoUrl(event.target.value);
+                      if (errors.photoUrl) {
+                        setErrors((prev) => ({ ...prev, photoUrl: undefined }));
+                      }
+                    }}
                   />
                 </div>
+                {errors.photoUrl ? (
+                  <p
+                    id="register-photo-url-error"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    {errors.photoUrl}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -156,6 +323,18 @@ export default function RegisterPage() {
                     autoComplete="new-password"
                     placeholder="Create a strong password"
                     className="h-10 pr-10 pl-9"
+                    value={password}
+                    disabled={isSubmitting}
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={
+                      errors.password ? "register-password-error" : undefined
+                    }
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      if (errors.password) {
+                        setErrors((prev) => ({ ...prev, password: undefined }));
+                      }
+                    }}
                   />
                   <Button
                     type="button"
@@ -175,6 +354,14 @@ export default function RegisterPage() {
                     )}
                   </Button>
                 </div>
+                {errors.password ? (
+                  <p
+                    id="register-password-error"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    {errors.password}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -203,7 +390,16 @@ export default function RegisterPage() {
                           name="role"
                           value={option.value}
                           checked={isSelected}
-                          onChange={() => setSelectedRole(option.value)}
+                          disabled={isSubmitting}
+                          onChange={() => {
+                            setSelectedRole(option.value);
+                            if (errors.role) {
+                              setErrors((prev) => ({
+                                ...prev,
+                                role: undefined,
+                              }));
+                            }
+                          }}
                           className="sr-only"
                         />
 
@@ -229,15 +425,28 @@ export default function RegisterPage() {
                     );
                   })}
                 </div>
+                {errors.role ? (
+                  <p
+                    id="register-role-error"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    {errors.role}
+                  </p>
+                ) : null}
               </div>
 
               <Button
-                type="button"
-                className="h-10 w-full rounded-lg text-sm font-semibold shadow-xs transition-all duration-200"
+                type="submit"
+                disabled={isSubmitting}
+                aria-busy={pendingAction === "credentials"}
+                className="h-10 w-full gap-2 rounded-lg text-sm font-semibold shadow-xs transition-all duration-200"
               >
+                {pendingAction === "credentials" ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : null}
                 Register
               </Button>
-            </div>
+            </form>
 
             <div className="relative flex items-center py-1">
               <Separator className="flex-1 bg-neutral-200" />
@@ -250,8 +459,14 @@ export default function RegisterPage() {
             <Button
               type="button"
               variant="outline"
+              disabled={isSubmitting}
+              aria-busy={pendingAction === "google"}
+              onClick={handleGoogleSignIn}
               className="h-10 w-full gap-2.5 rounded-lg border-neutral-200 bg-white font-medium text-neutral-700 shadow-2xs transition-all duration-200 hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900"
             >
+              {pendingAction === "google" ? (
+                <Loader2 className="size-4 shrink-0 animate-spin" />
+              ) : (
               <svg
                 viewBox="0 0 24 24"
                 className="size-4 shrink-0"
@@ -274,6 +489,7 @@ export default function RegisterPage() {
                   fill="#EA4335"
                 />
               </svg>
+              )}
               <span>Register with Google</span>
             </Button>
           </CardContent>
@@ -292,5 +508,7 @@ export default function RegisterPage() {
         </Card>
       </div>
     </section>
+    <Toaster position="top-right" />
+    </>
   );
 }

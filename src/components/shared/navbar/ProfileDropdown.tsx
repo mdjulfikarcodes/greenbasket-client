@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, LayoutDashboard, LogOut, User } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  User,
+} from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,16 +20,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { getUserInitials } from "@/lib/navigation";
+import { getRoleLabel } from "@/lib/roles";
 import type { NavbarUser } from "@/types/navigation";
+
+import { NavbarAvatar } from "./NavbarAvatar";
 
 interface ProfileDropdownProps {
   user: NavbarUser;
+  dashboardHref: string;
   onLogout?: () => void;
+  isLoggingOut?: boolean;
 }
 
-export function ProfileDropdown({ user, onLogout }: ProfileDropdownProps) {
-  const initials = getUserInitials(user.name);
+export function ProfileDropdown({
+  user,
+  dashboardHref,
+  onLogout,
+  isLoggingOut = false,
+}: ProfileDropdownProps) {
+  const roleLabel = getRoleLabel(user.role ?? null);
 
   return (
     <DropdownMenu>
@@ -35,24 +51,38 @@ export function ProfileDropdown({ user, onLogout }: ProfileDropdownProps) {
           />
         }
       >
-        <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-          {initials}
-        </span>
+        <NavbarAvatar
+          name={user.name}
+          imageUrl={user.avatarUrl}
+          className="size-6"
+        />
         <span className="max-w-28 truncate text-sm font-medium">
           {user.name}
         </span>
         <ChevronDown className="size-3.5 text-neutral-500" />
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" sideOffset={8} className="w-56 p-1.5">
+      <DropdownMenuContent align="end" sideOffset={8} className="w-60 p-1.5">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-2 py-1.5">
-            <p className="truncate text-sm font-semibold text-neutral-900">
-              {user.name}
-            </p>
-            <p className="truncate text-xs font-normal text-neutral-500">
-              {user.email}
-            </p>
+            <div className="flex items-center gap-2.5">
+              <NavbarAvatar
+                name={user.name}
+                imageUrl={user.avatarUrl}
+                className="size-9"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <p className="truncate text-sm font-semibold text-neutral-900">
+                  {user.name}
+                </p>
+                <p className="truncate text-xs font-normal text-neutral-500">
+                  {user.email}
+                </p>
+              </div>
+            </div>
+            <Badge variant="secondary" className="mt-2">
+              {roleLabel}
+            </Badge>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
 
@@ -66,7 +96,7 @@ export function ProfileDropdown({ user, onLogout }: ProfileDropdownProps) {
             <span>Profile</span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            render={<Link href="/dashboard" className="cursor-pointer" />}
+            render={<Link href={dashboardHref} className="cursor-pointer" />}
           >
             <LayoutDashboard className="size-4" />
             <span>Dashboard</span>
@@ -77,10 +107,15 @@ export function ProfileDropdown({ user, onLogout }: ProfileDropdownProps) {
 
         <DropdownMenuItem
           variant="destructive"
+          disabled={isLoggingOut}
           className="cursor-pointer"
           onClick={onLogout}
         >
-          <LogOut className="size-4" />
+          {isLoggingOut ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <LogOut className="size-4" />
+          )}
           <span>Logout</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

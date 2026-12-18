@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
 import {
+  Loader2,
   LogOut,
   Menu,
   ShoppingBasket,
@@ -25,24 +26,32 @@ import {
 } from "@/components/ui/sheet";
 import { AUTH_NAV_LINKS, BRAND_CONFIG } from "@/constants/navigation";
 import {
-  getUserInitials,
   getVisibleNavLinks,
   isNavLinkActive,
 } from "@/lib/navigation";
+import { getRoleLabel } from "@/lib/roles";
 import type { NavbarUser } from "@/types/navigation";
+
+import { NavbarAvatar } from "./NavbarAvatar";
 
 interface MobileNavProps {
   isAuthenticated: boolean;
+  isAuthLoading?: boolean;
   user?: NavbarUser | null;
+  dashboardHref: string;
   cartItemCount: number;
   onLogout?: () => void;
+  isLoggingOut?: boolean;
 }
 
 export function MobileNav({
   isAuthenticated,
+  isAuthLoading = false,
   user,
+  dashboardHref,
   cartItemCount,
   onLogout,
+  isLoggingOut = false,
 }: MobileNavProps) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -87,12 +96,16 @@ export function MobileNav({
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
             {links.map((link) => {
-              const isActive = isNavLinkActive(pathname, link.href);
+              const href =
+                link.requiresAuth && dashboardHref
+                  ? dashboardHref
+                  : link.href;
+              const isActive = isNavLinkActive(pathname, href);
 
               return (
                 <Link
                   key={link.href}
-                  href={link.href}
+                  href={href}
                   onClick={closeMenu}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
@@ -133,19 +146,35 @@ export function MobileNav({
 
           <Separator className="bg-neutral-100" />
 
-          {isAuthenticated && user ? (
+          {isAuthLoading ? (
+            <div
+              className="flex flex-col gap-3"
+              role="status"
+              aria-label="Checking your session"
+            >
+              <div className="h-[74px] animate-pulse rounded-xl bg-neutral-100" />
+              <div className="h-10 animate-pulse rounded-lg bg-neutral-100" />
+              <div className="h-10 animate-pulse rounded-lg bg-neutral-100" />
+              <span className="sr-only">Checking your session...</span>
+            </div>
+          ) : isAuthenticated && user ? (
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-3 rounded-xl border border-neutral-200/80 bg-neutral-50/70 p-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                  {getUserInitials(user.name)}
-                </span>
-                <div className="min-w-0">
+                <NavbarAvatar
+                  name={user.name}
+                  imageUrl={user.avatarUrl}
+                  className="size-10"
+                />
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-neutral-900">
                     {user.name}
                   </p>
                   <p className="truncate text-xs text-neutral-500">
                     {user.email}
                   </p>
+                  <Badge variant="secondary" className="mt-1.5">
+                    {getRoleLabel(user.role ?? null)}
+                  </Badge>
                 </div>
               </div>
 
@@ -164,13 +193,18 @@ export function MobileNav({
               <Button
                 variant="destructive"
                 size="lg"
+                disabled={isLoggingOut}
                 className="w-full justify-start gap-2 rounded-lg"
                 onClick={() => {
                   onLogout?.();
                   closeMenu();
                 }}
               >
-                <LogOut className="size-4" />
+                {isLoggingOut ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <LogOut className="size-4" />
+                )}
                 <span>Logout</span>
               </Button>
             </div>
