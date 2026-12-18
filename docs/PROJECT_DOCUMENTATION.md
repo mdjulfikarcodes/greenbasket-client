@@ -140,7 +140,70 @@ src/lib/
 
 ---
 
-## 7. Role-Based Dashboards
+## 7. Home Page (`/`)
+
+The storefront Home Page (`src/app/(site)/page.tsx`) implements the Assignment-10 Home Page requirements: a responsive 3-slide grocery hero slider, dynamic product categories, and dynamic featured products. All catalog content comes from the existing `greenbasket-server` API; no hardcoded or fake categories/products are used.
+
+### Home Page Components
+
+```text
+src/
+├── constants/hero.ts              # Typed HERO_SLIDES (exactly 3 slides), CTA config, autoplay interval
+└── components/features/home/
+    ├── HeroSection.tsx            # Responsive 3-slide grocery hero slider (autoplay, controls, indicators)
+    ├── CategorySection.tsx        # Dynamic category grid, loading/empty/error states, category links to Shop
+    ├── FeaturedProductsSection.tsx # Dynamic product grid, View All Products link, loading/empty/error states
+    ├── HomeProductCard.tsx        # Product card and loading skeleton
+    ├── HomeSectionState.tsx       # Reusable empty/error state with optional retry action
+    └── index.ts                   # Barrel exports for Home Page sections
+```
+
+### Home Page Behavior
+
+- **Hero Section (Slider):** A reusable `HeroSection` component renders exactly 3 grocery-themed slides from `HERO_SLIDES` in `src/constants/hero.ts`:
+  1. **Fresh Fruits, Fresh Living** — "Enjoy fresh and delicious fruits, carefully selected for your everyday needs."
+  2. **Fresh Vegetables for Healthy Meals** — "Discover quality vegetables and bring freshness to your daily meals."
+  3. **Everything You Need, All in One Place** — "Find your everyday grocery essentials with a convenient shopping experience."
+  Each slide displays its heading (`h2`), short description, an eyebrow label, a grocery illustration background, and a **Shop Now** button linking to `/shop`. A visually hidden `h1` provides the page's single primary heading for the hero.
+- **Hero Slider Functionality:**
+  - Automatically advances to the next slide every `2000ms` (`HERO_AUTOPLAY_INTERVAL_MS`) using a lightweight React `setTimeout` implementation (no slider dependency added), looping from Slide 3 back to Slide 1. The timeout is cleared on every slide/pause change and when the component unmounts to prevent memory leaks.
+  - Provides **Previous slide** and **Next slide** buttons, 3 indicator dots with accessible labels and `aria-current`, and Left/Right Arrow keyboard navigation when the carousel is focused.
+  - Pauses automatic sliding while the pointer hovers over the carousel, while keyboard users focus inside it (`:focus-visible`), while the user touches it on touch devices, and when the browser tab is hidden.
+  - Respects `prefers-reduced-motion`: disables automatic advancement, removes slide/image/text transitions, and keeps manual controls available.
+  - Uses crossfade opacity transitions plus subtle image scale and text slide-in transitions; inactive slides are `aria-hidden`, `inert`, unclickable, and removed from the tab order.
+- **Hero Visuals & Responsiveness:** Each slide uses a local grocery illustration in `public/images/hero/` (`fresh-fruits.svg`, `fresh-vegetables.svg`, `daily-essentials.svg`) rendered through `next/image` (`fill`, `unoptimized` for SVG compatibility, `preload` on the first slide, lazy loading for the others) with `sizes="100vw"`. Emerald overlays keep white text readable over the imagery. The carousel has fixed responsive heights (`620px` mobile, `640px` tablet, `680px` laptop/desktop) so transitions do not cause layout shift; content stacks cleanly with controls anchored below the text.
+- **Product Categories:** Fetches categories from `GET /api/categories` and displays each category name and image. Category cards link to `/shop?categoryId=<category._id>` for category filtering on the Shop page.
+- **Featured Products:** Fetches products from `GET /api/products?limit=8` and displays the product image, product name, store name (`product.store.storeName`, when populated by the API), discounted price when available, regular price (with discount displayed alongside the struck-through regular price), unit, and availability (`In Stock` when `stockQuantity > 0`, otherwise `Out of Stock`). A **View All Products** link points to `/shop`.
+- **Responsive Layout:** Category grid uses 2 / 3 / 4 / 5 columns (base / `sm` / `lg` / `xl`); product grid uses 1 / 2 / 3 / 4 columns (base / `sm` / `lg` / `xl`); the hero uses a single full-bleed slide layout at all breakpoints with taller fixed heights and larger typography from tablet to desktop. Content containers use the shared `max-w-7xl` / `px-4 sm:px-6 lg:px-8` page padding.
+- **Component Reuse:** Uses existing shadcn/ui `Button`/`buttonVariants`, `Badge`, and `Card` primitives plus existing brand/navigation constants, Lucide icons, and design tokens. `HomeProductCard` and `HomeSectionState` are reusable across Home Page sections.
+
+### Catalog Data Layer & API Integration
+
+```text
+src/
+├── types/catalog.ts       # Category, Product, ProductStoreSummary, pagination/list result types
+├── services/catalog.ts    # getCategories(), getProducts({ limit }), CatalogApiError, payload normalization
+└── hooks/useCatalog.ts    # useCategories(), useFeaturedProducts(limit) with loading/error/retry state
+```
+
+- **Configuration:** `src/services/catalog.ts` reads the API base URL from `NEXT_PUBLIC_API_URL` and uses the same `credentials: "include"`, `cache: "no-store"`, `Accept: application/json`, and error-handling service pattern as the dashboard overview client. No API base URL is hardcoded.
+- **Endpoints Used:**
+  - `GET ${NEXT_PUBLIC_API_URL}/categories` → expects `{ status, count, data: Category[] }`; each category uses `_id`, `categoryName`, `description`, and `imageUrl`.
+  - `GET ${NEXT_PUBLIC_API_URL}/products?limit=8` → expects `{ status, pagination, data: Product[] }`; product list items include product fields plus populated `store` (`storeName`) and `category` metadata from the backend.
+- **Error Handling:** Service errors are normalized as `CatalogApiError` codes (`CONFIGURATION`, `NETWORK`, `NOT_FOUND`, `SERVER`, `INVALID_RESPONSE`); backend error messages are surfaced when available, otherwise safe fallback messages are shown.
+- **Loading States:** Both catalog sections announce loading text for assistive technology (`role="status"`) and render responsive skeleton card grids (no fake data) while requests are in flight.
+- **Empty States:** When the API returns no categories or no products, `HomeSectionState` displays a clear empty-state message instead of an empty grid.
+- **Error States:** When a request fails, `HomeSectionState` renders an accessible `role="alert"` notice with the error message and a **Try again** button that re-runs the request (`refetch`).
+- **Images:** Remote `imageUrl` values are rendered with `next/image` in `unoptimized` mode so arbitrary admin-provided image hosts work without modifying `next.config.ts`; missing image URLs fall back to a neutral placeholder icon.
+
+### Known Implementation Boundary
+
+- Frontend Step 1 implemented the dynamic Categories and Featured Products sections. Frontend Step 1A replaced the single hero with the 3-slide responsive grocery hero slider without changing other Home sections, Navbar, Footer, authentication, dashboards, or backend files.
+- The linked `/shop` route (including `?categoryId=` filtering) and product details are not part of this step and remain for the next frontend step.
+
+---
+
+## 8. Role-Based Dashboards
 
 Three separate role-based dashboard routes are protected by the authenticated Better Auth session. User roles are read from the backend session (`session.user.role`) only—never from URL parameters or frontend input.
 
@@ -201,17 +264,17 @@ src/components/dashboard/
 
 ---
 
-## 8. Future Development Phases
+## 9. Future Development Phases
 
 - **Phase 1 — Core Foundation & Layout**: Shared API client (`src/lib/`), auth/cart providers (`src/providers/`), shared shell components (`Navbar`, `Footer`), and UI primitives in `src/components/ui/`.
 - **Phase 2 — Authentication & User Accounts**: Login and registration client functionality, validation, Better Auth client integration, and Google OAuth triggers are implemented; backend Better Auth configuration in `greenbasket-server` is still required before end-to-end authentication works.
-- **Phase 3 — Catalog & Storefront**: Product listing, search, filtering, categories, and product detail views.
+- **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, and featured products are implemented. Product listing, search, filtering, and product detail views remain.
 - **Phase 4 — Cart, Checkout & Orders**: Persistent cart state, checkout flow, order summary, and order history.
 - **Phase 5 — Role-Based Dashboards & Polish**: Role-based dashboard routing, shared responsive dashboard layout, overview summary cards, loading/error/empty states, and analytics chart preparation are implemented; backend overview APIs and secondary dashboard features remain.
 
 ---
 
-## 9. Assignment-10 Requirements Checklist
+## 10. Assignment-10 Requirements Checklist
 
 > Note: An Assignment-10 PDF was not present in the workspace during initialization. Update the feature-specific items below once the Assignment-10 PDF is available.
 
@@ -239,10 +302,15 @@ src/components/dashboard/
 - [x] Navbar integrated with Better Auth session state: reactive guest/authenticated views, role-based Dashboard links on desktop and mobile, profile dropdown with image/name/role/Dashboard/Logout, session loading skeletons, and Better Auth logout
 - [x] Main website Navbar moved to the `src/app/(site)` route-group layout so it renders on Home, Login, Register, and other storefront pages but not on any dashboard route
 - [x] Removed the leftover 4rem sticky-header offset on dashboard routes so the Dashboard Header, Sidebar, and content align to the top consistently across Admin, Store Manager, and Customer dashboards
+- [x] Home Page Hero Section rebuilt as a responsive 3-slide grocery slider (`HERO_SLIDES` in `src/constants/hero.ts`) with exact headings/descriptions, local `next/image` grocery visuals, and Shop Now links to `/shop`
+- [x] Hero slider supports autoplay (`2000ms`, looping Slide 3 → Slide 1), previous/next controls, 3 indicator dots, keyboard arrow navigation, hover/focus/touch/tab-visibility pause, reduced-motion handling, smooth transitions, timer cleanup on unmount, and fixed responsive heights with no layout shift
+- [x] Home Page Product Categories fetched from `GET /api/categories` with images, name, `/shop?categoryId=` links, and loading/empty/error states
+- [x] Home Page Featured Products fetched from `GET /api/products?limit=8` with image, name, store name, regular/discounted price, unit, availability, View All Products link, and loading/empty/error states
+- [x] Reusable `src/components/features/home/` components, `src/services/catalog.ts`, `src/hooks/useCatalog.ts`, and `src/types/catalog.ts` created without fake data
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
 - [ ] Review Assignment-10 PDF specification and verify any additional route/role details
 - [ ] Configure and verify the Better Auth backend in `greenbasket-server` (database, email/password, Google OAuth, CORS/trusted origins, and `role` field)
 - [ ] Implement the backend dashboard overview endpoints consumed by `src/services/dashboard.ts`
-- [ ] Build storefront, cart/checkout, and secondary dashboard feature pages
+- [ ] Build Shop/catalog listing, cart/checkout, and secondary dashboard feature pages
 - [ ] Complete end-to-end testing and production build validation

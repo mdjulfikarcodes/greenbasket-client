@@ -1,7 +1,15 @@
-export default function Home() {
+import {
+  CategorySection,
+  FeaturedProductsSection,
+  HeroSection,
+} from "@/components/features/home";
+
+export default function HomePage() {
   return (
-    <div>
-      <h2>HOME</h2>
-    </div>
+    <main className="flex flex-1 flex-col bg-white">
+      <HeroSection />
+      <CategorySection />
+      <FeaturedProductsSection />
+    </main>
   );
 }

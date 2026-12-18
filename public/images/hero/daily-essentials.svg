@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="Grocery bag filled with everyday essentials including milk, bread, eggs, juice and pantry staples">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0fdf4"/>
+      <stop offset="0.55" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#fefce8"/>
+    </linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffbeb"/>
+      <stop offset="0.55" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="milk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.7" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#bae6fd"/>
+    </linearGradient>
+    <linearGradient id="bread" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="0.55" stop-color="#d97706"/>
+      <stop offset="1" stop-color="#92400e"/>
+    </linearGradient>
+    <linearGradient id="juice" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="0.55" stop-color="#fb923c"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <radialGradient id="egg" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.65" stop-color="#fef3c7"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </radialGradient>
+    <linearGradient id="jar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="0.6" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+
+  <circle cx="1220" cy="440" r="410" fill="#86efac" opacity="0.3"/>
+  <circle cx="1460" cy="210" r="180" fill="#bae6fd" opacity="0.55"/>
+  <circle cx="1010" cy="760" r="230" fill="#4ade80" opacity="0.16"/>
+  <circle cx="1510" cy="730" r="130" fill="#fde68a" opacity="0.35"/>
+  <circle cx="880" cy="190" r="82" fill="#ffffff" opacity="0.5"/>
+  <circle cx="1520" cy="430" r="18" fill="#86efac" opacity="0.75"/>
+  <circle cx="930" cy="340" r="24" fill="#fde047" opacity="0.5"/>
+
+  <!-- Decorative leaves / wheat -->
+  <path d="M 850 470 C 870 395 940 365 1005 378 C 980 450 920 495 850 470 Z" fill="#34d399" opacity="0.5"/>
+  <path d="M 880 610 C 915 550 990 530 1040 545 C 1006 604 946 636 880 610 Z" fill="#22c55e" opacity="0.32"/>
+  <path d="M 1490 600 C 1524 550 1584 542 1612 564 C 1580 614 1530 630 1490 600 Z" fill="#16a34a" opacity="0.28"/>
+
+  <!-- Bag handles -->
+  <path d="M 1110 520 C 1120 330 1260 330 1270 520" fill="none" stroke="#d97706" stroke-width="24" stroke-linecap="round" opacity="0.65"/>
+  <path d="M 1300 520 C 1310 330 1450 330 1460 520" fill="none" stroke="#d97706" stroke-width="24" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Milk bottle -->
+  <g>
+    <rect x="1068" y="486" width="126" height="200" rx="34" fill="url(#milk)"/>
+    <path d="M 1092 486 L 1102 422 L 1160 422 L 1170 486 Z" fill="#f0f9ff"/>
+    <rect x="1098" y="396" width="66" height="34" rx="12" fill="#38bdf8"/>
+    <rect x="1082" y="536" width="98" height="78" rx="16" fill="#0ea5e9"/>
+    <path d="M 1104 578 C 1116 560 1144 560 1158 578 C 1144 596 1118 596 1104 578 Z" fill="#e0f2fe" opacity="0.9"/>
+    <circle cx="1100" cy="510" r="6" fill="#ffffff" opacity="0.9"/>
+  </g>
+
+  <!-- Bread loaf -->
+  <g>
+    <path d="M 1192 600 C 1164 550 1178 474 1244 452 C 1310 430 1378 464 1388 526 C 1398 586 1366 622 1324 622 L 1240 622 C 1218 622 1202 614 1192 600 Z" fill="url(#bread)"/>
+    <path d="M 1224 520 Q 1250 480 1294 482" fill="none" stroke="#fef3c7" stroke-width="10" stroke-linecap="round" opacity="0.6"/>
+    <path d="M 1244 562 Q 1272 524 1324 526" fill="none" stroke="#fef3c7" stroke-width="10" stroke-linecap="round" opacity="0.5"/>
+    <path d="M 1284 470 L 1302 540" fill="none" stroke="#92400e" stroke-width="7" stroke-linecap="round" opacity="0.35"/>
+    <path d="M 1334 486 L 1350 552" fill="none" stroke="#92400e" stroke-width="7" stroke-linecap="round" opacity="0.3"/>
+  </g>
+
+  <!-- Juice carton -->
+  <g>
+    <path d="M 1370 390 L 1474 364 L 1478 600 L 1372 610 Z" fill="url(#juice)"/>
+    <path d="M 1370 390 L 1404 330 L 1508 314 L 1474 364 Z" fill="#fef3c7"/>
+    <path d="M 1404 330 L 1474 364 L 1478 600" fill="none" stroke="#9a3412" stroke-width="6" opacity="0.35"/>
+    <circle cx="1426" cy="478" r="38" fill="#fef3c7" opacity="0.9"/>
+    <path d="M 1408 478 C 1420 458 1440 460 1446 478 C 1436 496 1416 496 1408 478 Z" fill="#f97316"/>
+    <path d="M 1427 460 C 1430 448 1438 444 1448 446 C 1444 458 1436 462 1427 460 Z" fill="#16a34a"/>
+  </g>
+
+  <!-- Egg carton on the left -->
+  <g>
+    <path d="M 980 548 L 1092 528 L 1116 600 L 1000 624 Z" fill="#fef3c7"/>
+    <path d="M 1000 624 L 1116 600 L 1112 648 L 1008 670 Z" fill="#d6d3d1"/>
+    <ellipse cx="1014" cy="558" rx="34" ry="24" fill="url(#egg)" transform="rotate(-10 1014 558)"/>
+    <ellipse cx="1068" cy="548" rx="34" ry="24" fill="url(#egg)" transform="rotate(-10 1068 548)"/>
+  </g>
+
+  <!-- Pantry jar on the right -->
+  <g>
+    <rect x="1462" y="500" width="70" height="126" rx="20" fill="url(#jar)"/>
+    <rect x="1462" y="476" width="70" height="30" rx="10" fill="#16a34a"/>
+    <rect x="1474" y="540" width="46" height="46" rx="10" fill="#fef3c7" opacity="0.9"/>
+    <path d="M 1484 566 C 1494 550 1512 552 1518 566 C 1510 582 1494 582 1484 566 Z" fill="#15803d"/>
+  </g>
+
+  <!-- Bag front body -->
+  <path d="M 1016 540 L 1500 540 L 1468 800 Q 1260 846 1050 800 Z" fill="url(#bag)"/>
+  <path d="M 1052 600 Q 1260 632 1470 600" fill="none" stroke="#a16207" stroke-width="8" opacity="0.2"/>
+  <path d="M 1062 675 Q 1260 706 1456 675" fill="none" stroke="#a16207" stroke-width="8" opacity="0.18"/>
+  <path d="M 1180 560 L 1186 818" stroke="#a16207" stroke-width="7" opacity="0.14"/>
+  <path d="M 1344 560 L 1338 812" stroke="#a16207" stroke-width="7" opacity="0.14"/>
+
+  <!-- Bag folded rim -->
+  <path d="M 1008 520 Q 1258 564 1508 520 L 1500 578 Q 1258 620 1016 578 Z" fill="#fde68a"/>
+  <path d="M 1008 520 Q 1258 564 1508 520 L 1500 578 Q 1258 620 1016 578 Z" fill="none" stroke="#d97706" stroke-width="8" opacity="0.45"/>
+
+  <!-- Leaf emblem on the bag -->
+  <circle cx="1260" cy="696" r="42" fill="#16a34a"/>
+  <path d="M 1244 710 C 1244 686 1264 668 1286 668 C 1288 692 1270 712 1244 710 Z" fill="#dcfce7"/>
+  <path d="M 1244 710 C 1256 692 1270 680 1284 672" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="Basket filled with fresh vegetables including broccoli, carrots, tomatoes, bell peppers and leafy greens">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ecfdf5"/>
+      <stop offset="0.55" stop-color="#d1fae5"/>
+      <stop offset="1" stop-color="#fef9c3"/>
+    </linearGradient>
+    <linearGradient id="basket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fefce8"/>
+      <stop offset="0.6" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#ca8a04"/>
+    </linearGradient>
+    <radialGradient id="tomato" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#fecaca"/>
+      <stop offset="0.45" stop-color="#ef4444"/>
+      <stop offset="1" stop-color="#991b1b"/>
+    </radialGradient>
+    <radialGradient id="pepper" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="0.5" stop-color="#facc15"/>
+      <stop offset="1" stop-color="#ca8a04"/>
+    </radialGradient>
+    <radialGradient id="pepperRed" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.5" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </radialGradient>
+    <linearGradient id="carrot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.5" stop-color="#fb923c"/>
+      <stop offset="1" stop-color="#ea580c"/>
+    </linearGradient>
+    <radialGradient id="broccoli" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#86efac"/>
+      <stop offset="0.55" stop-color="#16a34a"/>
+      <stop offset="1" stop-color="#14532d"/>
+    </radialGradient>
+    <radialGradient id="lettuce" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#d9f99d"/>
+      <stop offset="0.6" stop-color="#4ade80"/>
+      <stop offset="1" stop-color="#15803d"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+
+  <circle cx="1210" cy="440" r="410" fill="#86efac" opacity="0.32"/>
+  <circle cx="1460" cy="210" r="180" fill="#fde68a" opacity="0.5"/>
+  <circle cx="1010" cy="760" r="230" fill="#34d399" opacity="0.18"/>
+  <circle cx="1510" cy="720" r="130" fill="#fb923c" opacity="0.14"/>
+  <circle cx="880" cy="190" r="82" fill="#ffffff" opacity="0.5"/>
+  <circle cx="1520" cy="420" r="18" fill="#86efac" opacity="0.7"/>
+  <circle cx="930" cy="360" r="24" fill="#fde047" opacity="0.5"/>
+
+  <!-- Decorative leaves -->
+  <path d="M 850 470 C 870 395 940 365 1005 378 C 980 450 920 495 850 470 Z" fill="#34d399" opacity="0.5"/>
+  <path d="M 880 610 C 915 550 990 530 1040 545 C 1006 604 946 636 880 610 Z" fill="#22c55e" opacity="0.35"/>
+  <path d="M 1490 590 C 1524 540 1584 532 1612 554 C 1580 604 1530 620 1490 590 Z" fill="#16a34a" opacity="0.3"/>
+
+  <!-- Basket handle -->
+  <path d="M 1130 520 C 1140 250 1420 240 1450 520" fill="none" stroke="#ca8a04" stroke-width="28" stroke-linecap="round" opacity="0.72"/>
+  <path d="M 1130 520 C 1140 250 1420 240 1450 520" fill="none" stroke="#fef08a" stroke-width="10" stroke-linecap="round" opacity="0.9"/>
+
+  <!-- Basket body -->
+  <path d="M 1040 520 L 1510 520 L 1440 810 Q 1280 855 1120 810 Z" fill="url(#basket)"/>
+  <path d="M 1060 610 Q 1280 650 1490 610" fill="none" stroke="#a16207" stroke-width="10" opacity="0.28"/>
+  <path d="M 1080 690 Q 1280 728 1466 690" fill="none" stroke="#a16207" stroke-width="10" opacity="0.24"/>
+  <path d="M 1100 768 Q 1280 802 1450 768" fill="none" stroke="#a16207" stroke-width="10" opacity="0.2"/>
+  <path d="M 1150 540 L 1170 815" stroke="#a16207" stroke-width="8" opacity="0.18"/>
+  <path d="M 1240 545 L 1255 835" stroke="#a16207" stroke-width="8" opacity="0.18"/>
+  <path d="M 1330 545 L 1325 832" stroke="#a16207" stroke-width="8" opacity="0.18"/>
+  <path d="M 1420 540 L 1400 810" stroke="#a16207" stroke-width="8" opacity="0.18"/>
+
+  <!-- Leafy greens in the back -->
+  <g>
+    <path d="M 1150 470 C 1120 390 1160 300 1240 286 C 1280 350 1246 442 1150 470 Z" fill="url(#lettuce)"/>
+    <path d="M 1210 452 C 1200 360 1256 286 1326 278 C 1360 352 1320 438 1210 452 Z" fill="#22c55e"/>
+    <path d="M 1288 470 C 1300 380 1370 322 1440 328 C 1446 406 1392 472 1288 470 Z" fill="url(#lettuce)"/>
+    <path d="M 1178 300 C 1200 356 1178 422 1142 456" fill="none" stroke="#15803d" stroke-width="7" opacity="0.35"/>
+    <path d="M 1310 302 C 1340 348 1316 418 1286 450" fill="none" stroke="#15803d" stroke-width="7" opacity="0.35"/>
+  </g>
+
+  <!-- Broccoli -->
+  <g>
+    <path d="M 1250 470 L 1308 470 L 1300 640 L 1262 640 Z" fill="#86efac"/>
+    <circle cx="1234" cy="432" r="58" fill="url(#broccoli)"/>
+    <circle cx="1306" cy="418" r="64" fill="url(#broccoli)"/>
+    <circle cx="1280" cy="366" r="56" fill="url(#broccoli)"/>
+    <circle cx="1352" cy="456" r="48" fill="url(#broccoli)"/>
+    <circle cx="1272" cy="456" r="52" fill="url(#broccoli)"/>
+    <g fill="#14532d" opacity="0.35">
+      <circle cx="1250" cy="410" r="12"/><circle cx="1318" cy="386" r="14"/>
+      <circle cx="1284" cy="344" r="12"/><circle cx="1356" cy="452" r="10"/>
+    </g>
+  </g>
+
+  <!-- Carrots -->
+  <g transform="rotate(18 1108 520)">
+    <path d="M 1062 438 L 1152 438 L 1128 598 C 1122 632 1094 634 1088 600 Z" fill="url(#carrot)"/>
+    <path d="M 1080 470 Q 1108 482 1136 468" fill="none" stroke="#c2410c" stroke-width="7" stroke-linecap="round" opacity="0.45"/>
+    <path d="M 1090 510 Q 1112 520 1130 508" fill="none" stroke="#c2410c" stroke-width="7" stroke-linecap="round" opacity="0.45"/>
+    <path d="M 1100 550 Q 1114 556 1124 548" fill="none" stroke="#c2410c" stroke-width="6" stroke-linecap="round" opacity="0.45"/>
+    <path d="M 1108 438 C 1076 406 1060 378 1056 340 C 1090 352 1112 376 1118 410 C 1128 372 1150 344 1184 330 C 1178 376 1154 412 1120 438 Z" fill="#22c55e"/>
+    <path d="M 1106 432 C 1092 392 1092 364 1100 336" fill="none" stroke="#15803d" stroke-width="6" stroke-linecap="round" opacity="0.5"/>
+  </g>
+
+  <!-- Yellow bell pepper -->
+  <g>
+    <path d="M 1146 540 C 1120 492 1146 448 1190 458 C 1206 430 1248 430 1262 460 C 1312 448 1340 492 1312 544 C 1320 588 1278 614 1228 600 C 1180 616 1138 590 1146 540 Z" fill="url(#pepper)"/>
+    <path d="M 1226 456 C 1224 436 1230 422 1242 414" fill="none" stroke="#4d7c0f" stroke-width="11" stroke-linecap="round"/>
+    <path d="M 1228 446 C 1200 440 1184 456 1178 476" fill="none" stroke="#ca8a04" stroke-width="7" opacity="0.35" stroke-linecap="round"/>
+    <path d="M 1232 446 C 1260 440 1276 456 1282 476" fill="none" stroke="#ca8a04" stroke-width="7" opacity="0.35" stroke-linecap="round"/>
+  </g>
+
+  <!-- Tomato -->
+  <g>
+    <circle cx="1404" cy="512" r="94" fill="url(#tomato)"/>
+    <ellipse cx="1372" cy="472" rx="28" ry="18" fill="#ffffff" opacity="0.35" transform="rotate(-28 1372 472)"/>
+    <path d="M 1404 430 C 1384 416 1362 424 1352 444 C 1372 448 1388 446 1404 430 C 1420 446 1436 448 1456 444 C 1446 424 1424 416 1404 430 Z" fill="#16a34a"/>
+    <path d="M 1404 430 C 1404 410 1410 396 1420 384" fill="none" stroke="#15803d" stroke-width="10" stroke-linecap="round"/>
+  </g>
+
+  <!-- Small orange pepper on the rim -->
+  <g>
+    <path d="M 1338 552 C 1318 520 1334 490 1366 496 C 1380 478 1410 480 1420 498 C 1452 494 1470 524 1452 560 C 1458 590 1428 606 1394 596 C 1360 608 1330 588 1338 552 Z" fill="url(#pepperRed)"/>
+    <path d="M 1396 494 C 1396 478 1402 468 1410 462" fill="none" stroke="#166534" stroke-width="10" stroke-linecap="round"/>
+  </g>
+
+  <!-- Basket front rim -->
+  <path d="M 1032 522 Q 1276 566 1518 522 L 1510 578 Q 1276 618 1040 578 Z" fill="#fde68a"/>
+  <path d="M 1032 522 Q 1276 566 1518 522 L 1510 578 Q 1276 618 1040 578 Z" fill="none" stroke="#ca8a04" stroke-width="8" opacity="0.5"/>
+</svg>
