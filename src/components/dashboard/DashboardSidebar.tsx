@@ -136,7 +136,7 @@ export function DashboardSidebar({
 
   return (
     <>
-      <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-72 shrink-0 border-r border-neutral-200/80 bg-white lg:flex lg:flex-col">
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 border-r border-neutral-200/80 bg-white lg:flex lg:flex-col">
         <SidebarBody
           role={role}
           pathname={pathname}

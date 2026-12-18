@@ -98,7 +98,7 @@ src/components/shared/
 - **Navbar Authentication Integration:** `Navbar` uses the existing Better Auth client (`useSession`) to reactively derive the authenticated user and role from the backend session. While the session is loading it displays skeleton placeholders. Guests see Home, Shop, Login, Register, and the cart badge; authenticated users see Home, Shop, Dashboard, cart, and the `ProfileDropdown`, with Login/Register hidden. The Dashboard link and dropdown destination use `getDashboardPathForRole()` from `src/lib/roles.ts` (`ADMIN` → `/dashboard/admin`, `STORE_MANAGER` → `/dashboard/store-manager`, `NORMAL_USER` → `/dashboard/customer`) without duplicating role mapping logic. Logout uses Better Auth `signOut`, and the session atom updates the Navbar automatically without a manual refresh.
 - **Profile Dropdown & Mobile Navigation:** `ProfileDropdown` displays the user's profile image (initials fallback), name, email, role badge, Dashboard link, Profile link, and Logout action. `MobileNav` mirrors the same session-aware guest/authenticated states, shows the user's image/name/role, uses the role-based Dashboard link, closes the Sheet drawer after clicking any navigation link, and includes loading skeletons while the session is checked.
 - **Active Route Styling:** Active navigation styling is resolved via `usePathname()` and `isNavLinkActive()` against the resolved role-based Dashboard path.
-- **Layout Integration:** `src/app/layout.tsx` imports `Navbar` from `@/components/shared/navbar` (wrapped in `Suspense` for Next.js 16 `cacheComponents` compatibility with `usePathname`) and `Footer` from `@/components/shared/footer`. `Navbar` only requires the optional `cartItemCount` prop (default `0`) so existing cart behavior is unchanged.
+- **Layout Integration:** The root layout (`src/app/layout.tsx`) provides the document shell and global `Footer` only. Storefront pages live in the `src/app/(site)/` route group, whose layout (`src/app/(site)/layout.tsx`) renders the main `Navbar` inside `Suspense` for Next.js 16 `cacheComponents` compatibility with `usePathname`. Dashboard routes remain outside that group, so the main website Navbar is never rendered on `/dashboard`, `/dashboard/admin`, `/dashboard/store-manager`, or `/dashboard/customer`; those routes keep the existing Dashboard Sidebar, Dashboard Header, profile section, and content layout. `Navbar` only requires the optional `cartItemCount` prop (default `0`) so existing cart behavior is unchanged.
 
 ---
 
@@ -182,6 +182,10 @@ src/components/dashboard/
 - **Store Manager Dashboard (`/dashboard/store-manager`)**: Statistics for Total Products, Available Products, Low Stock Products, Out of Stock Products, Total Orders, Pending Orders, Completed Orders, and Total Sales. Navigation: Overview, My Store, Add Products, Manage Orders, Manager Profile.
 - **Customer Dashboard (`/dashboard/customer`)**: Statistics for Total Orders, Pending Orders, Completed Orders, Cancelled Orders, and Recent Orders, plus a Recent Orders table. Navigation: Overview, My Cart, Checkout, My Orders, Profile Management.
 
+### Dashboard Layout Spacing
+
+- Because dashboard routes do not render the main website Navbar, `DashboardHeader` and the desktop `DashboardSidebar` stick to the top of the viewport (`top-0`) and the sidebar spans `h-screen`. This removes the leftover `top-16` / `100vh - 4rem` Navbar offset so dashboard content begins directly below the Dashboard Header on all three dashboards without altering the header, sidebar, or content padding.
+
 ### Overview API Service Preparation
 
 - `src/services/dashboard.ts` provides separate backend overview service functions:
@@ -233,6 +237,8 @@ src/components/dashboard/
 - [x] Admin, Store Manager, and Customer overview statistics cards and role-specific navigation implemented
 - [x] Dashboard overview API service functions, loading skeletons, empty/unavailable states, API error states with retry, and prepared chart components implemented
 - [x] Navbar integrated with Better Auth session state: reactive guest/authenticated views, role-based Dashboard links on desktop and mobile, profile dropdown with image/name/role/Dashboard/Logout, session loading skeletons, and Better Auth logout
+- [x] Main website Navbar moved to the `src/app/(site)` route-group layout so it renders on Home, Login, Register, and other storefront pages but not on any dashboard route
+- [x] Removed the leftover 4rem sticky-header offset on dashboard routes so the Dashboard Header, Sidebar, and content align to the top consistently across Admin, Store Manager, and Customer dashboards
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
 - [ ] Review Assignment-10 PDF specification and verify any additional route/role details

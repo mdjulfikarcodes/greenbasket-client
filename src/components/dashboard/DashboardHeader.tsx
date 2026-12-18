@@ -27,7 +27,7 @@ export function DashboardHeader({
   isLoggingOut = false,
 }: DashboardHeaderProps) {
   return (
-    <header className="sticky top-16 z-30 border-b border-neutral-200/80 bg-white/95 backdrop-blur-md supports-[backdrop-filter]:bg-white/85">
+    <header className="sticky top-0 z-30 border-b border-neutral-200/80 bg-white/95 backdrop-blur-md supports-[backdrop-filter]:bg-white/85">
       <div className="flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <Button
