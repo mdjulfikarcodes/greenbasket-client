@@ -142,7 +142,7 @@ src/lib/
 
 ## 7. Home Page (`/`)
 
-The storefront Home Page (`src/app/(site)/page.tsx`) implements the Assignment-10 Home Page requirements: a responsive 3-slide grocery hero slider, dynamic product categories, dynamic featured products, and a dynamic Special Offers section. All catalog content comes from the existing `greenbasket-server` API; no hardcoded or fake categories/products are used.
+The storefront Home Page (`src/app/(site)/page.tsx`) implements the Assignment-10 Home Page requirements: a responsive 3-slide grocery hero slider, dynamic product categories, dynamic featured products, a dynamic Special Offers section, and a Why Choose GreenBasket section. All catalog content comes from the existing `greenbasket-server` API; no hardcoded or fake categories/products are used.
 
 ### Home Page Components
 
@@ -156,6 +156,7 @@ src/
     ├── FeaturedProductsSection.tsx # Dynamic product grid, View All Products link, loading/empty/error states
     ├── SpecialOffersSection.tsx   # Dynamic discounted-product section (loading/empty/error/retry, green offer panel)
     ├── SpecialOfferProductCard.tsx # Discounted product card (discount badge, prices, unit, availability, Shop Now) + skeleton
+    ├── WhyChooseSection.tsx       # Responsive "Why Choose GreenBasket?" four-benefit section
     ├── HomeProductCard.tsx        # Featured product card and loading skeleton (uses shared product helpers)
     ├── HomeSectionState.tsx       # Reusable empty/error state with optional retry action
     └── index.ts                   # Barrel exports for Home Page sections
@@ -182,6 +183,12 @@ src/
   - **Special Offer Card (`SpecialOfferProductCard`):** Reuses shadcn/ui `Card`, `Badge`, `buttonVariants`, `next/image`, and the shared product helpers while staying visually distinct. Each card displays the product image (4:3 ratio), product name, optional store name, original price struck through, discounted price emphasized in the primary green, discount badge (`Math.round((savings / regularPrice) * 100)% OFF`, falling back to `Save $amount` if the percentage rounds to 0), savings amount, product unit (`/ unit`), availability (`In Stock` or `Out of Stock`), and a full-width **Shop Now** button linking to the existing `/shop` route. `HomeProductCard` uses the same shared price and discount helpers to avoid duplicated logic.
   - **States:** Loading renders an accessible `role="status"` announcement (`Loading special offers...`) with 4 matching skeleton cards; if no products have valid discounts, `HomeSectionState` shows a meaningful empty state (`No special offers right now`); failed requests render an accessible `role="alert"` error via `HomeSectionState` with a working **Try again** button calling `refetch`.
   - **Design & Responsiveness:** A rounded soft emerald/lime panel distinguishes the section from Featured Products while keeping the green-and-white theme. The card grid uses 1 / 2 / 3 / 4 columns (base / `sm` / `lg` / `xl`) with `auto-rows-fr` so cards keep equal heights, 4:3 image ratios, and consistent CTA placement. Subtle CSS-only hover lift, shadow, image zoom, and CTA arrow motion are disabled under `prefers-reduced-motion`. Framer Motion/Motion is not installed in the project, so no animation dependency was added.
+- **Why Choose GreenBasket? (`WhyChooseSection`):** A separate reusable component rendered after Special Offers on `/`. It displays the section heading **Why Choose GreenBasket?** and exactly four benefits in shadcn/ui `Card` components, each with a Lucide icon, benefit title, and description:
+  1. **Fresh and Quality Products** (`Leaf`) — Get fresh and quality grocery products.
+  2. **Affordable Prices** (`Wallet`) — Shop for everyday groceries at affordable prices.
+  3. **Fast Home Delivery** (`Truck`) — Receive your grocery orders at home.
+  4. **Secure Payment System** (`ShieldCheck`) — Enjoy a secure payment experience.
+  The layout uses a clean responsive grid: 1 column on mobile, 2 columns at `sm`/tablet, and 4 columns at `lg`/laptop and desktop, with `auto-rows-fr` and full-height cards for consistent card sizes. Cards use the existing green-and-white theme tokens with a soft primary icon tile, subtle hover lift/shadow/ring highlight, and reduced-motion support; no extra content, gradients, or animations were added.
 - **Responsive Layout:** Category grid uses 2 / 3 / 4 / 5 columns (base / `sm` / `lg` / `xl`); product grids use 1 / 2 / 3 / 4 columns (base / `sm` / `lg` / `xl`); the hero uses a single full-bleed slide layout at all breakpoints with taller fixed heights and larger typography from tablet to desktop. Content containers use the shared `max-w-7xl` / `px-4 sm:px-6 lg:px-8` page padding.
 - **Component Reuse:** Uses existing shadcn/ui `Button`/`buttonVariants`, `Badge`, and `Card` primitives plus existing brand/navigation constants, Lucide icons, and design tokens. `HomeProductCard`, `SpecialOfferProductCard`, `HomeSectionState`, and `src/lib/products.ts` keep card/state logic reusable across Home Page sections.
 
@@ -209,7 +216,7 @@ src/
 
 ### Known Implementation Boundary
 
-- Frontend Step 1 implemented the dynamic Categories and Featured Products sections. Frontend Step 1A replaced the single hero with the 3-slide responsive grocery hero slider. Frontend Step 2 added the Special Offers section and shared product pricing/discount helpers without changing the Hero, Category, or Featured Products sections, Navbar, Footer, authentication, dashboards, backend files, or dependencies.
+- Frontend Step 1 implemented the dynamic Categories and Featured Products sections. Frontend Step 1A replaced the single hero with the 3-slide responsive grocery hero slider. Frontend Step 2 added the Special Offers section and shared product pricing/discount helpers. Frontend Step 3 added the reusable `WhyChooseSection` after Special Offers without changing the Hero, Category, Featured Products, or Special Offers components, Navbar, Footer, authentication, dashboards, backend files, or dependencies.
 - The linked `/shop` route (including `?categoryId=` filtering) and product details are not part of this step and remain for the next frontend step; every Special Offer **Shop Now** button links to `/shop`.
 
 ---
@@ -279,7 +286,7 @@ src/components/dashboard/
 
 - **Phase 1 — Core Foundation & Layout**: Shared API client (`src/lib/`), auth/cart providers (`src/providers/`), shared shell components (`Navbar`, `Footer`), and UI primitives in `src/components/ui/`.
 - **Phase 2 — Authentication & User Accounts**: Login and registration client functionality, validation, Better Auth client integration, and Google OAuth triggers are implemented; backend Better Auth configuration in `greenbasket-server` is still required before end-to-end authentication works.
-- **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, featured products, and Special Offers are implemented. Product listing, search, filtering, and product detail views remain.
+- **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, featured products, Special Offers, and the Why Choose GreenBasket section are implemented. Product listing, search, filtering, and product detail views remain.
 - **Phase 4 — Cart, Checkout & Orders**: Persistent cart state, checkout flow, order summary, and order history.
 - **Phase 5 — Role-Based Dashboards & Polish**: Role-based dashboard routing, shared responsive dashboard layout, overview summary cards, loading/error/empty states, and analytics chart preparation are implemented; backend overview APIs and secondary dashboard features remain.
 
@@ -320,6 +327,7 @@ src/components/dashboard/
 - [x] Home Page Special Offers fetched from `GET /api/products?limit=100` and filtered to products with a valid active discount (`discountedPrice` exists, is non-negative, and is lower than `regularPrice`)
 - [x] Special Offer cards display image, product name, struck-through original price, discounted price, discount percentage badge, savings amount, unit, availability, and a Shop Now button linking to `/shop`; loading skeletons, empty state, error alert, retry, equal card heights, 4:3 image ratios, and CSS hover motion implemented
 - [x] Shared product helpers (`src/lib/products.ts`) and `useSpecialOfferProducts()` reuse existing API/service/hook/card patterns without adding dependencies or fake data
+- [x] Home Page Why Choose GreenBasket? section added as reusable `src/components/features/home/WhyChooseSection.tsx` after Special Offers with the exact four benefits, Lucide icons, responsive 1/2/4-column grid, equal-height cards, subtle hover effects, and no extra dependencies or content
 - [x] Reusable `src/components/features/home/` components, `src/services/catalog.ts`, `src/hooks/useCatalog.ts`, and `src/types/catalog.ts` created without fake data
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
