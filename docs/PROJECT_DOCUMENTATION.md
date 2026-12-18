@@ -142,7 +142,7 @@ src/lib/
 
 ## 7. Home Page (`/`)
 
-The storefront Home Page (`src/app/(site)/page.tsx`) implements the Assignment-10 Home Page requirements: a responsive 3-slide grocery hero slider, dynamic product categories, dynamic featured products, a dynamic Special Offers section, and a Why Choose GreenBasket section. All catalog content comes from the existing `greenbasket-server` API; no hardcoded or fake categories/products are used.
+The storefront Home Page (`src/app/(site)/page.tsx`) implements the Assignment-10 Home Page requirements: a responsive 3-slide grocery hero slider, dynamic product categories, dynamic featured products, a dynamic Special Offers section, a Why Choose GreenBasket section, and a How It Works workflow section. All catalog content comes from the existing `greenbasket-server` API; no hardcoded or fake categories/products are used.
 
 ### Home Page Components
 
@@ -157,6 +157,7 @@ src/
     ├── SpecialOffersSection.tsx   # Dynamic discounted-product section (loading/empty/error/retry, green offer panel)
     ├── SpecialOfferProductCard.tsx # Discounted product card (discount badge, prices, unit, availability, Shop Now) + skeleton
     ├── WhyChooseSection.tsx       # Responsive "Why Choose GreenBasket?" four-benefit section
+    ├── HowItWorksSection.tsx      # Responsive five-step "How It Works" workflow section
     ├── HomeProductCard.tsx        # Featured product card and loading skeleton (uses shared product helpers)
     ├── HomeSectionState.tsx       # Reusable empty/error state with optional retry action
     └── index.ts                   # Barrel exports for Home Page sections
@@ -189,6 +190,13 @@ src/
   3. **Fast Home Delivery** (`Truck`) — Receive your grocery orders at home.
   4. **Secure Payment System** (`ShieldCheck`) — Enjoy a secure payment experience.
   The layout uses a clean responsive grid: 1 column on mobile, 2 columns at `sm`/tablet, and 4 columns at `lg`/laptop and desktop, with `auto-rows-fr` and full-height cards for consistent card sizes. Cards use the existing green-and-white theme tokens with a soft primary icon tile, subtle hover lift/shadow/ring highlight, and reduced-motion support; no extra content, gradients, or animations were added.
+- **How It Works (`HowItWorksSection`):** A separate reusable component rendered after Why Choose GreenBasket? on `/`. It displays the heading **How It Works** and renders an ordered five-step workflow in the exact Assignment-10 sequence, each in a shadcn/ui `Card` with a Lucide icon, numbered step label, title, and description:
+  1. **Browse Products** (`Search`) — Explore available grocery products.
+  2. **Add to Cart** (`ShoppingCart`) — Select products and add them to your cart.
+  3. **Checkout** (`ClipboardCheck`) — Provide delivery information and review your order total.
+  4. **Make Payment** (`CreditCard`) — Choose Cash on Delivery or pay through the online payment system.
+  5. **Get Your Delivery** (`PackageCheck`) — The store manager processes the order and updates its delivery status.
+  The step list uses semantic `<ol>`/`<li>` markup. The layout is a single stacked column on mobile, a 2-column grid on tablet (with the fifth card centered at matching width), and a horizontal 5-step row on laptop/desktop with small `ChevronRight` connectors between steps. Cards use `auto-rows-fr` and full-height content for consistent sizes, existing green-and-white tokens, subtle CSS-only hover lift/shadow/ring/icon transitions, and `prefers-reduced-motion` support; no extra steps, gradients, or animations were added.
 - **Responsive Layout:** Category grid uses 2 / 3 / 4 / 5 columns (base / `sm` / `lg` / `xl`); product grids use 1 / 2 / 3 / 4 columns (base / `sm` / `lg` / `xl`); the hero uses a single full-bleed slide layout at all breakpoints with taller fixed heights and larger typography from tablet to desktop. Content containers use the shared `max-w-7xl` / `px-4 sm:px-6 lg:px-8` page padding.
 - **Component Reuse:** Uses existing shadcn/ui `Button`/`buttonVariants`, `Badge`, and `Card` primitives plus existing brand/navigation constants, Lucide icons, and design tokens. `HomeProductCard`, `SpecialOfferProductCard`, `HomeSectionState`, and `src/lib/products.ts` keep card/state logic reusable across Home Page sections.
 
@@ -216,7 +224,7 @@ src/
 
 ### Known Implementation Boundary
 
-- Frontend Step 1 implemented the dynamic Categories and Featured Products sections. Frontend Step 1A replaced the single hero with the 3-slide responsive grocery hero slider. Frontend Step 2 added the Special Offers section and shared product pricing/discount helpers. Frontend Step 3 added the reusable `WhyChooseSection` after Special Offers without changing the Hero, Category, Featured Products, or Special Offers components, Navbar, Footer, authentication, dashboards, backend files, or dependencies.
+- Frontend Step 1 implemented the dynamic Categories and Featured Products sections. Frontend Step 1A replaced the single hero with the 3-slide responsive grocery hero slider. Frontend Step 2 added the Special Offers section and shared product pricing/discount helpers. Frontend Step 3 added the reusable `WhyChooseSection` after Special Offers. Frontend Step 4 added the reusable `HowItWorksSection` after Why Choose without changing existing homepage sections, Navbar, Footer, authentication, dashboards, backend files, or dependencies.
 - The linked `/shop` route (including `?categoryId=` filtering) and product details are not part of this step and remain for the next frontend step; every Special Offer **Shop Now** button links to `/shop`.
 
 ---
@@ -286,7 +294,7 @@ src/components/dashboard/
 
 - **Phase 1 — Core Foundation & Layout**: Shared API client (`src/lib/`), auth/cart providers (`src/providers/`), shared shell components (`Navbar`, `Footer`), and UI primitives in `src/components/ui/`.
 - **Phase 2 — Authentication & User Accounts**: Login and registration client functionality, validation, Better Auth client integration, and Google OAuth triggers are implemented; backend Better Auth configuration in `greenbasket-server` is still required before end-to-end authentication works.
-- **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, featured products, Special Offers, and the Why Choose GreenBasket section are implemented. Product listing, search, filtering, and product detail views remain.
+- **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, featured products, Special Offers, Why Choose GreenBasket, and How It Works are implemented. Product listing, search, filtering, and product detail views remain.
 - **Phase 4 — Cart, Checkout & Orders**: Persistent cart state, checkout flow, order summary, and order history.
 - **Phase 5 — Role-Based Dashboards & Polish**: Role-based dashboard routing, shared responsive dashboard layout, overview summary cards, loading/error/empty states, and analytics chart preparation are implemented; backend overview APIs and secondary dashboard features remain.
 
@@ -328,6 +336,7 @@ src/components/dashboard/
 - [x] Special Offer cards display image, product name, struck-through original price, discounted price, discount percentage badge, savings amount, unit, availability, and a Shop Now button linking to `/shop`; loading skeletons, empty state, error alert, retry, equal card heights, 4:3 image ratios, and CSS hover motion implemented
 - [x] Shared product helpers (`src/lib/products.ts`) and `useSpecialOfferProducts()` reuse existing API/service/hook/card patterns without adding dependencies or fake data
 - [x] Home Page Why Choose GreenBasket? section added as reusable `src/components/features/home/WhyChooseSection.tsx` after Special Offers with the exact four benefits, Lucide icons, responsive 1/2/4-column grid, equal-height cards, subtle hover effects, and no extra dependencies or content
+- [x] Home Page How It Works section added as reusable `src/components/features/home/HowItWorksSection.tsx` after Why Choose with the exact five workflow steps, Lucide icons, semantic ordered list, responsive 1/2/5-step layout, subtle hover effects, reduced-motion support, and no extra dependencies or content
 - [x] Reusable `src/components/features/home/` components, `src/services/catalog.ts`, `src/hooks/useCatalog.ts`, and `src/types/catalog.ts` created without fake data
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
