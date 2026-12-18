@@ -8,6 +8,7 @@ import {
   getProducts,
   type CatalogErrorCode,
 } from "@/services/catalog";
+import { getProductDiscount } from "@/lib/products";
 import type { Category, Product } from "@/types/catalog";
 
 export interface CatalogResourceState<T> {
@@ -85,4 +86,18 @@ export function useFeaturedProducts(
   );
 
   return useCatalogResource(load, "Unable to load featured products.");
+}
+
+export function useSpecialOfferProducts(
+  limit = 100
+): CatalogResourceState<Product[]> {
+  const load = useCallback(
+    () =>
+      getProducts({ limit }).then((result) =>
+        result.products.filter((product) => getProductDiscount(product) !== null)
+      ),
+    [limit]
+  );
+
+  return useCatalogResource(load, "Unable to load special offers.");
 }

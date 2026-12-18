@@ -2,6 +2,7 @@ import {
   CategorySection,
   FeaturedProductsSection,
   HeroSection,
+  SpecialOffersSection,
 } from "@/components/features/home";
 
 export default function HomePage() {
@@ -10,6 +11,7 @@ export default function HomePage() {
       <HeroSection />
       <CategorySection />
       <FeaturedProductsSection />
+      <SpecialOffersSection />
     </main>
   );
 }

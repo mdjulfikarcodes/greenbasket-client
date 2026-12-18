@@ -4,17 +4,8 @@ import { ImageOff, Store } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatProductPrice, getProductDiscount } from "@/lib/products";
 import type { Product } from "@/types/catalog";
-
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 2,
-});
-
-function formatProductPrice(value: number): string {
-  return currencyFormatter.format(value);
-}
 
 export interface HomeProductCardProps {
   product: Product;
@@ -22,13 +13,8 @@ export interface HomeProductCardProps {
 
 export function HomeProductCard({ product }: HomeProductCardProps) {
   const isInStock = product.stockQuantity > 0;
-  const hasDiscount =
-    typeof product.discountedPrice === "number" &&
-    Number.isFinite(product.discountedPrice) &&
-    product.discountedPrice < product.regularPrice;
-  const displayPrice = hasDiscount
-    ? (product.discountedPrice as number)
-    : product.regularPrice;
+  const discount = getProductDiscount(product);
+  const displayPrice = discount?.discountedPrice ?? product.regularPrice;
 
   return (
     <Card className="group flex h-full flex-col gap-0 overflow-hidden border-0 py-0 shadow-sm ring-1 ring-neutral-200/80 transition-shadow duration-200 hover:shadow-md">
@@ -77,9 +63,9 @@ export function HomeProductCard({ product }: HomeProductCardProps) {
               {formatProductPrice(displayPrice)}
             </span>
 
-            {hasDiscount ? (
+            {discount ? (
               <span className="text-xs font-medium text-neutral-400 line-through">
-                {formatProductPrice(product.regularPrice)}
+                {formatProductPrice(discount.regularPrice)}
               </span>
             ) : null}
 

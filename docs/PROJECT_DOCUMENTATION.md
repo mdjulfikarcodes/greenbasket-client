@@ -142,18 +142,21 @@ src/lib/
 
 ## 7. Home Page (`/`)
 
-The storefront Home Page (`src/app/(site)/page.tsx`) implements the Assignment-10 Home Page requirements: a responsive 3-slide grocery hero slider, dynamic product categories, and dynamic featured products. All catalog content comes from the existing `greenbasket-server` API; no hardcoded or fake categories/products are used.
+The storefront Home Page (`src/app/(site)/page.tsx`) implements the Assignment-10 Home Page requirements: a responsive 3-slide grocery hero slider, dynamic product categories, dynamic featured products, and a dynamic Special Offers section. All catalog content comes from the existing `greenbasket-server` API; no hardcoded or fake categories/products are used.
 
 ### Home Page Components
 
 ```text
 src/
 ├── constants/hero.ts              # Typed HERO_SLIDES (exactly 3 slides), CTA config, autoplay interval
+├── lib/products.ts                # Shared price formatting, active-discount validation/calculation, discount labels
 └── components/features/home/
     ├── HeroSection.tsx            # Responsive 3-slide grocery hero slider (autoplay, controls, indicators)
     ├── CategorySection.tsx        # Dynamic category grid, loading/empty/error states, category links to Shop
     ├── FeaturedProductsSection.tsx # Dynamic product grid, View All Products link, loading/empty/error states
-    ├── HomeProductCard.tsx        # Product card and loading skeleton
+    ├── SpecialOffersSection.tsx   # Dynamic discounted-product section (loading/empty/error/retry, green offer panel)
+    ├── SpecialOfferProductCard.tsx # Discounted product card (discount badge, prices, unit, availability, Shop Now) + skeleton
+    ├── HomeProductCard.tsx        # Featured product card and loading skeleton (uses shared product helpers)
     ├── HomeSectionState.tsx       # Reusable empty/error state with optional retry action
     └── index.ts                   # Barrel exports for Home Page sections
 ```
@@ -174,32 +177,40 @@ src/
 - **Hero Visuals & Responsiveness:** Each slide uses a local grocery illustration in `public/images/hero/` (`fresh-fruits.svg`, `fresh-vegetables.svg`, `daily-essentials.svg`) rendered through `next/image` (`fill`, `unoptimized` for SVG compatibility, `preload` on the first slide, lazy loading for the others) with `sizes="100vw"`. Emerald overlays keep white text readable over the imagery. The carousel has fixed responsive heights (`620px` mobile, `640px` tablet, `680px` laptop/desktop) so transitions do not cause layout shift; content stacks cleanly with controls anchored below the text.
 - **Product Categories:** Fetches categories from `GET /api/categories` and displays each category name and image. Category cards link to `/shop?categoryId=<category._id>` for category filtering on the Shop page.
 - **Featured Products:** Fetches products from `GET /api/products?limit=8` and displays the product image, product name, store name (`product.store.storeName`, when populated by the API), discounted price when available, regular price (with discount displayed alongside the struck-through regular price), unit, and availability (`In Stock` when `stockQuantity > 0`, otherwise `Out of Stock`). A **View All Products** link points to `/shop`.
-- **Responsive Layout:** Category grid uses 2 / 3 / 4 / 5 columns (base / `sm` / `lg` / `xl`); product grid uses 1 / 2 / 3 / 4 columns (base / `sm` / `lg` / `xl`); the hero uses a single full-bleed slide layout at all breakpoints with taller fixed heights and larger typography from tablet to desktop. Content containers use the shared `max-w-7xl` / `px-4 sm:px-6 lg:px-8` page padding.
-- **Component Reuse:** Uses existing shadcn/ui `Button`/`buttonVariants`, `Badge`, and `Card` primitives plus existing brand/navigation constants, Lucide icons, and design tokens. `HomeProductCard` and `HomeSectionState` are reusable across Home Page sections.
+- **Special Offers (Discounted Products):**
+  - **Data & Filtering:** `SpecialOffersSection` uses the existing `getProducts({ limit: 100 })` service through `useSpecialOfferProducts(100)` to fetch `GET /api/products?limit=100`, then keeps only products with a valid active discount. Shared helper `getProductDiscount()` in `src/lib/products.ts` requires `discountedPrice` to be a finite non-negative number that is strictly lower than `regularPrice`; products missing `discountedPrice`, with equal prices, or with a higher "discounted" price are excluded. No static or fake offers are used.
+  - **Special Offer Card (`SpecialOfferProductCard`):** Reuses shadcn/ui `Card`, `Badge`, `buttonVariants`, `next/image`, and the shared product helpers while staying visually distinct. Each card displays the product image (4:3 ratio), product name, optional store name, original price struck through, discounted price emphasized in the primary green, discount badge (`Math.round((savings / regularPrice) * 100)% OFF`, falling back to `Save $amount` if the percentage rounds to 0), savings amount, product unit (`/ unit`), availability (`In Stock` or `Out of Stock`), and a full-width **Shop Now** button linking to the existing `/shop` route. `HomeProductCard` uses the same shared price and discount helpers to avoid duplicated logic.
+  - **States:** Loading renders an accessible `role="status"` announcement (`Loading special offers...`) with 4 matching skeleton cards; if no products have valid discounts, `HomeSectionState` shows a meaningful empty state (`No special offers right now`); failed requests render an accessible `role="alert"` error via `HomeSectionState` with a working **Try again** button calling `refetch`.
+  - **Design & Responsiveness:** A rounded soft emerald/lime panel distinguishes the section from Featured Products while keeping the green-and-white theme. The card grid uses 1 / 2 / 3 / 4 columns (base / `sm` / `lg` / `xl`) with `auto-rows-fr` so cards keep equal heights, 4:3 image ratios, and consistent CTA placement. Subtle CSS-only hover lift, shadow, image zoom, and CTA arrow motion are disabled under `prefers-reduced-motion`. Framer Motion/Motion is not installed in the project, so no animation dependency was added.
+- **Responsive Layout:** Category grid uses 2 / 3 / 4 / 5 columns (base / `sm` / `lg` / `xl`); product grids use 1 / 2 / 3 / 4 columns (base / `sm` / `lg` / `xl`); the hero uses a single full-bleed slide layout at all breakpoints with taller fixed heights and larger typography from tablet to desktop. Content containers use the shared `max-w-7xl` / `px-4 sm:px-6 lg:px-8` page padding.
+- **Component Reuse:** Uses existing shadcn/ui `Button`/`buttonVariants`, `Badge`, and `Card` primitives plus existing brand/navigation constants, Lucide icons, and design tokens. `HomeProductCard`, `SpecialOfferProductCard`, `HomeSectionState`, and `src/lib/products.ts` keep card/state logic reusable across Home Page sections.
 
 ### Catalog Data Layer & API Integration
 
 ```text
 src/
 ├── types/catalog.ts       # Category, Product, ProductStoreSummary, pagination/list result types
+├── lib/products.ts        # formatProductPrice(), getProductDiscount(), formatDiscountLabel() shared product helpers
 ├── services/catalog.ts    # getCategories(), getProducts({ limit }), CatalogApiError, payload normalization
-└── hooks/useCatalog.ts    # useCategories(), useFeaturedProducts(limit) with loading/error/retry state
+└── hooks/useCatalog.ts    # useCategories(), useFeaturedProducts(limit), useSpecialOfferProducts(limit) with loading/error/retry state
 ```
 
 - **Configuration:** `src/services/catalog.ts` reads the API base URL from `NEXT_PUBLIC_API_URL` and uses the same `credentials: "include"`, `cache: "no-store"`, `Accept: application/json`, and error-handling service pattern as the dashboard overview client. No API base URL is hardcoded.
 - **Endpoints Used:**
   - `GET ${NEXT_PUBLIC_API_URL}/categories` → expects `{ status, count, data: Category[] }`; each category uses `_id`, `categoryName`, `description`, and `imageUrl`.
   - `GET ${NEXT_PUBLIC_API_URL}/products?limit=8` → expects `{ status, pagination, data: Product[] }`; product list items include product fields plus populated `store` (`storeName`) and `category` metadata from the backend.
+  - `GET ${NEXT_PUBLIC_API_URL}/products?limit=100` → same products endpoint used by Special Offers; results are filtered client-side for valid active discounts using `getProductDiscount()`.
+- **Discount Calculation:** `src/lib/products.ts` computes `savings = regularPrice - discountedPrice` and `percentage = Math.round((savings / regularPrice) * 100)` only when `discountedPrice` is finite, non-negative, and strictly lower than finite `regularPrice`. The discount badge shows `${percentage}% OFF` (or `Save $amount` when the rounded percentage is 0); cards always show the struck-through original price, discounted price, savings line, and `/ unit`.
 - **Error Handling:** Service errors are normalized as `CatalogApiError` codes (`CONFIGURATION`, `NETWORK`, `NOT_FOUND`, `SERVER`, `INVALID_RESPONSE`); backend error messages are surfaced when available, otherwise safe fallback messages are shown.
-- **Loading States:** Both catalog sections announce loading text for assistive technology (`role="status"`) and render responsive skeleton card grids (no fake data) while requests are in flight.
-- **Empty States:** When the API returns no categories or no products, `HomeSectionState` displays a clear empty-state message instead of an empty grid.
+- **Loading States:** Category, Featured Products, and Special Offers sections announce loading text for assistive technology (`role="status"`) and render responsive skeleton card grids (no fake data) while requests are in flight.
+- **Empty States:** When the API returns no categories, no products, or no products with valid active discounts, `HomeSectionState` displays a clear empty-state message instead of an empty grid.
 - **Error States:** When a request fails, `HomeSectionState` renders an accessible `role="alert"` notice with the error message and a **Try again** button that re-runs the request (`refetch`).
-- **Images:** Remote `imageUrl` values are rendered with `next/image` in `unoptimized` mode so arbitrary admin-provided image hosts work without modifying `next.config.ts`; missing image URLs fall back to a neutral placeholder icon.
+- **Images:** Remote `imageUrl` values are rendered with `next/image` in `unoptimized` mode so arbitrary admin-provided image hosts work without modifying `next.config.ts`; offer card images keep a consistent 4:3 ratio with hover zoom, and missing image URLs fall back to a neutral placeholder icon.
 
 ### Known Implementation Boundary
 
-- Frontend Step 1 implemented the dynamic Categories and Featured Products sections. Frontend Step 1A replaced the single hero with the 3-slide responsive grocery hero slider without changing other Home sections, Navbar, Footer, authentication, dashboards, or backend files.
-- The linked `/shop` route (including `?categoryId=` filtering) and product details are not part of this step and remain for the next frontend step.
+- Frontend Step 1 implemented the dynamic Categories and Featured Products sections. Frontend Step 1A replaced the single hero with the 3-slide responsive grocery hero slider. Frontend Step 2 added the Special Offers section and shared product pricing/discount helpers without changing the Hero, Category, or Featured Products sections, Navbar, Footer, authentication, dashboards, backend files, or dependencies.
+- The linked `/shop` route (including `?categoryId=` filtering) and product details are not part of this step and remain for the next frontend step; every Special Offer **Shop Now** button links to `/shop`.
 
 ---
 
@@ -268,7 +279,7 @@ src/components/dashboard/
 
 - **Phase 1 — Core Foundation & Layout**: Shared API client (`src/lib/`), auth/cart providers (`src/providers/`), shared shell components (`Navbar`, `Footer`), and UI primitives in `src/components/ui/`.
 - **Phase 2 — Authentication & User Accounts**: Login and registration client functionality, validation, Better Auth client integration, and Google OAuth triggers are implemented; backend Better Auth configuration in `greenbasket-server` is still required before end-to-end authentication works.
-- **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, and featured products are implemented. Product listing, search, filtering, and product detail views remain.
+- **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, featured products, and Special Offers are implemented. Product listing, search, filtering, and product detail views remain.
 - **Phase 4 — Cart, Checkout & Orders**: Persistent cart state, checkout flow, order summary, and order history.
 - **Phase 5 — Role-Based Dashboards & Polish**: Role-based dashboard routing, shared responsive dashboard layout, overview summary cards, loading/error/empty states, and analytics chart preparation are implemented; backend overview APIs and secondary dashboard features remain.
 
@@ -306,6 +317,9 @@ src/components/dashboard/
 - [x] Hero slider supports autoplay (`2000ms`, looping Slide 3 → Slide 1), previous/next controls, 3 indicator dots, keyboard arrow navigation, hover/focus/touch/tab-visibility pause, reduced-motion handling, smooth transitions, timer cleanup on unmount, and fixed responsive heights with no layout shift
 - [x] Home Page Product Categories fetched from `GET /api/categories` with images, name, `/shop?categoryId=` links, and loading/empty/error states
 - [x] Home Page Featured Products fetched from `GET /api/products?limit=8` with image, name, store name, regular/discounted price, unit, availability, View All Products link, and loading/empty/error states
+- [x] Home Page Special Offers fetched from `GET /api/products?limit=100` and filtered to products with a valid active discount (`discountedPrice` exists, is non-negative, and is lower than `regularPrice`)
+- [x] Special Offer cards display image, product name, struck-through original price, discounted price, discount percentage badge, savings amount, unit, availability, and a Shop Now button linking to `/shop`; loading skeletons, empty state, error alert, retry, equal card heights, 4:3 image ratios, and CSS hover motion implemented
+- [x] Shared product helpers (`src/lib/products.ts`) and `useSpecialOfferProducts()` reuse existing API/service/hook/card patterns without adding dependencies or fake data
 - [x] Reusable `src/components/features/home/` components, `src/services/catalog.ts`, `src/hooks/useCatalog.ts`, and `src/types/catalog.ts` created without fake data
 
 ### Pending Assignment-10 Feature Requirements (Next Steps)
