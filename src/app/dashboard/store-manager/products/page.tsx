@@ -12,15 +12,13 @@ import { EditProductDialog } from "@/components/dashboard/EditProductDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useProducts } from "@/hooks/useCatalog";
+import { useAllProducts } from "@/hooks/useCatalog";
 import { useSession } from "@/lib/auth-client";
 import {
   formatProductPrice,
   getProductDiscount,
 } from "@/lib/products";
 import type { Product } from "@/types/catalog";
-
-const PRODUCTS_LIMIT = 100;
 
 function ProductRowSkeleton() {
   return (
@@ -52,7 +50,7 @@ export default function MyStoreProductsPage() {
     isLoading,
     error,
     refetch,
-  } = useProducts(PRODUCTS_LIMIT);
+  } = useAllProducts();
 
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);

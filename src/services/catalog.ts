@@ -36,6 +36,7 @@ export class CatalogApiError extends Error {
 }
 
 export interface GetProductsOptions {
+  page?: number;
   limit?: number;
 }
 
@@ -258,6 +259,10 @@ export async function getProducts(
 ): Promise<ProductListResult> {
   const searchParams = new URLSearchParams();
 
+  if (options.page !== undefined) {
+    searchParams.set("page", String(options.page));
+  }
+
   if (options.limit !== undefined) {
     searchParams.set("limit", String(options.limit));
   }
@@ -299,6 +304,30 @@ export async function getProducts(
             : 0,
     },
   };
+}
+
+/**
+ * Fetches every product by walking the supported server-side
+ * pagination (page/limit, limit max 100) until pagination.totalPages
+ * is exhausted, so callers never silently see only the first page.
+ */
+export async function getAllProducts(limit = 100): Promise<Product[]> {
+  const pageSize = Math.min(Math.max(limit, 1), 100);
+  const firstPage = await getProducts({ page: 1, limit: pageSize });
+  const allProducts = [...firstPage.products];
+  const totalPages = firstPage.pagination.totalPages;
+
+  for (let page = 2; page <= totalPages; page += 1) {
+    const nextPage = await getProducts({ page, limit: pageSize });
+
+    if (nextPage.products.length === 0) {
+      break;
+    }
+
+    allProducts.push(...nextPage.products);
+  }
+
+  return allProducts;
 }
 
 /**

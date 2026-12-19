@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   CatalogApiError,
+  getAllProducts,
   getCategories,
   getProducts,
   getStoreManagerOrders,
@@ -118,6 +119,10 @@ export function useProducts(limit = 100): CatalogResourceState<Product[]> {
   );
 
   return useCatalogResource(load, "Unable to load products.");
+}
+
+export function useAllProducts(): CatalogResourceState<Product[]> {
+  return useCatalogResource(getAllProducts, "Unable to load products.");
 }
 
 export function useStores(): CatalogResourceState<Store[]> {
