@@ -90,3 +90,54 @@ export interface CreateStoreInput {
   email?: string;
   storeManagerId: string;
 }
+
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
+
+export type PaymentMethod = "CASH_ON_DELIVERY" | "ONLINE_PAYMENT";
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  imageUrl: string;
+  price: number;
+  unit: string;
+  quantity: number;
+}
+
+export interface OrderDeliveryInfo {
+  customerName: string;
+  contactNumber: string;
+  address: string;
+}
+
+export interface Order {
+  _id: string;
+  orderNumber: string;
+  customerId: string;
+  storeId: string;
+  storeManagerId: string;
+  items: OrderItem[];
+  subtotal: number;
+  discount: number;
+  deliveryCharge: number;
+  totalPayable: number;
+  deliveryInfo: OrderDeliveryInfo;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  orderStatus: OrderStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderListResult {
+  orders: Order[];
+  pagination: ProductListPagination;
+}

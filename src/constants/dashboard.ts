@@ -62,7 +62,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "Manage Orders",
-      href: "/dashboard/store-manager#manage-orders",
+      href: "/dashboard/store-manager/orders",
       icon: ClipboardList,
     },
     {

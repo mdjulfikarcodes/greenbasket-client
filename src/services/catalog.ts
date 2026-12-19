@@ -3,6 +3,9 @@ import type {
   CreateCategoryInput,
   CreateProductInput,
   CreateStoreInput,
+  Order,
+  OrderListResult,
+  OrderStatus,
   Product,
   ProductListResult,
   ProductStoreSummary,
@@ -773,4 +776,247 @@ export async function deactivateStoreManager(
   storeManagerId: string
 ): Promise<StoreManagerProfile> {
   return setStoreManagerActive(storeManagerId, false);
+}
+
+const ORDER_STATUSES: readonly OrderStatus[] = [
+  "PENDING",
+  "CONFIRMED",
+  "PROCESSING",
+  "SHIPPED",
+  "DELIVERED",
+  "CANCELLED",
+];
+
+function normalizeOrderItem(rawItem: unknown) {
+  if (!isRecord(rawItem)) {
+    return null;
+  }
+
+  if (
+    !isNonEmptyString(rawItem.productId) ||
+    !isNonEmptyString(rawItem.name) ||
+    typeof rawItem.price !== "number" ||
+    !Number.isFinite(rawItem.price) ||
+    typeof rawItem.quantity !== "number" ||
+    !Number.isFinite(rawItem.quantity)
+  ) {
+    return null;
+  }
+
+  return {
+    productId: rawItem.productId,
+    name: rawItem.name,
+    imageUrl: typeof rawItem.imageUrl === "string" ? rawItem.imageUrl : "",
+    price: rawItem.price,
+    unit: typeof rawItem.unit === "string" ? rawItem.unit : "",
+    quantity: rawItem.quantity,
+  };
+}
+
+function normalizeOrder(rawOrder: unknown): Order | null {
+  if (!isRecord(rawOrder)) {
+    return null;
+  }
+
+  if (
+    !isNonEmptyString(rawOrder._id) ||
+    !isNonEmptyString(rawOrder.orderNumber) ||
+    !Array.isArray(rawOrder.items) ||
+    typeof rawOrder.totalPayable !== "number" ||
+    !Number.isFinite(rawOrder.totalPayable) ||
+    !isRecord(rawOrder.deliveryInfo) ||
+    !isNonEmptyString(rawOrder.deliveryInfo.customerName)
+  ) {
+    return null;
+  }
+
+  const items = rawOrder.items
+    .map(normalizeOrderItem)
+    .filter((item) => item !== null);
+  const orderStatus = ORDER_STATUSES.includes(
+    rawOrder.orderStatus as OrderStatus
+  )
+    ? (rawOrder.orderStatus as OrderStatus)
+    : "PENDING";
+  const paymentMethod =
+    rawOrder.paymentMethod === "ONLINE_PAYMENT"
+      ? "ONLINE_PAYMENT"
+      : "CASH_ON_DELIVERY";
+  const paymentStatus =
+    rawOrder.paymentStatus === "PAID" ||
+    rawOrder.paymentStatus === "FAILED" ||
+    rawOrder.paymentStatus === "REFUNDED"
+      ? rawOrder.paymentStatus
+      : "PENDING";
+
+  return {
+    _id: rawOrder._id,
+    orderNumber: rawOrder.orderNumber,
+    customerId:
+      typeof rawOrder.customerId === "string" ? rawOrder.customerId : "",
+    storeId: typeof rawOrder.storeId === "string" ? rawOrder.storeId : "",
+    storeManagerId:
+      typeof rawOrder.storeManagerId === "string"
+        ? rawOrder.storeManagerId
+        : "",
+    items,
+    subtotal:
+      typeof rawOrder.subtotal === "number" && Number.isFinite(rawOrder.subtotal)
+        ? rawOrder.subtotal
+        : 0,
+    discount:
+      typeof rawOrder.discount === "number" && Number.isFinite(rawOrder.discount)
+        ? rawOrder.discount
+        : 0,
+    deliveryCharge:
+      typeof rawOrder.deliveryCharge === "number" &&
+      Number.isFinite(rawOrder.deliveryCharge)
+        ? rawOrder.deliveryCharge
+        : 0,
+    totalPayable: rawOrder.totalPayable,
+    deliveryInfo: {
+      customerName: rawOrder.deliveryInfo.customerName,
+      contactNumber:
+        typeof rawOrder.deliveryInfo.contactNumber === "string"
+          ? rawOrder.deliveryInfo.contactNumber
+          : "",
+      address:
+        typeof rawOrder.deliveryInfo.address === "string"
+          ? rawOrder.deliveryInfo.address
+          : "",
+    },
+    paymentMethod,
+    paymentStatus,
+    orderStatus,
+    createdAt:
+      typeof rawOrder.createdAt === "string" ? rawOrder.createdAt : "",
+    updatedAt:
+      typeof rawOrder.updatedAt === "string" ? rawOrder.updatedAt : "",
+  };
+}
+
+function parseOrderResponse(payload: unknown, status: number): Order {
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new CatalogApiError(
+      "The orders API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const order = normalizeOrder(payload.data);
+
+  if (!order) {
+    throw new CatalogApiError(
+      "The orders API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return order;
+}
+
+/**
+ * Lists the signed-in Store Manager's assigned-store orders via
+ * GET /api/store-manager/orders. Requires an authenticated
+ * STORE_MANAGER session (credentials are sent with the request); the
+ * backend resolves the assigned store from the session — no storeId
+ * is sent.
+ */
+export async function getStoreManagerOrders(
+  page = 1,
+  limit = 10
+): Promise<OrderListResult> {
+  const searchParams = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  return requestCatalog<OrderListResult>(
+    `/store-manager/orders?${searchParams.toString()}`,
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    (payload, status) => {
+      if (!isRecord(payload) || !Array.isArray(payload.data)) {
+        throw new CatalogApiError(
+          "The orders API returned an unexpected response format.",
+          "INVALID_RESPONSE",
+          status
+        );
+      }
+
+      const orders = payload.data
+        .map(normalizeOrder)
+        .filter((order): order is Order => order !== null);
+      const pagination = isRecord(payload.pagination)
+        ? payload.pagination
+        : null;
+
+      return {
+        orders,
+        pagination: {
+          total:
+            typeof pagination?.total === "number"
+              ? pagination.total
+              : orders.length,
+          page: typeof pagination?.page === "number" ? pagination.page : page,
+          limit:
+            typeof pagination?.limit === "number"
+              ? pagination.limit
+              : limit,
+          totalPages:
+            typeof pagination?.totalPages === "number"
+              ? pagination.totalPages
+              : orders.length > 0
+                ? 1
+                : 0,
+        },
+      };
+    },
+    "Failed to load orders. Please try again."
+  );
+}
+
+/**
+ * Fetches one assigned-store order via
+ * GET /api/store-manager/orders/:id. Requires an authenticated
+ * STORE_MANAGER session.
+ */
+export async function getStoreManagerOrder(
+  orderId: string
+): Promise<Order> {
+  return requestCatalog<Order>(
+    `/store-manager/orders/${encodeURIComponent(orderId)}`,
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    parseOrderResponse,
+    "Failed to load the order. Please try again."
+  );
+}
+
+/**
+ * Updates an order's status via
+ * PATCH /api/store-manager/orders/:id/status with { orderStatus }.
+ * Requires an authenticated STORE_MANAGER session; the backend
+ * enforces assigned-store ownership and allowed transitions, and
+ * owns payment-status/stock side-effects.
+ */
+export async function updateStoreManagerOrderStatus(
+  orderId: string,
+  orderStatus: OrderStatus
+): Promise<Order> {
+  return requestCatalog<Order>(
+    `/store-manager/orders/${encodeURIComponent(orderId)}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ orderStatus }),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseOrderResponse,
+    "Failed to update the order status. Please try again."
+  );
 }

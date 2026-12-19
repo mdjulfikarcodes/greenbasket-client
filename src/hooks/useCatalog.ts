@@ -6,6 +6,7 @@ import {
   CatalogApiError,
   getCategories,
   getProducts,
+  getStoreManagerOrders,
   getStoreManagers,
   getStores,
   type CatalogErrorCode,
@@ -13,6 +14,7 @@ import {
 import { getProductDiscount } from "@/lib/products";
 import type {
   Category,
+  OrderListResult,
   Product,
   Store,
   StoreManagerProfile,
@@ -124,4 +126,16 @@ export function useStores(): CatalogResourceState<Store[]> {
 
 export function useStoreManagers(): CatalogResourceState<StoreManagerProfile[]> {
   return useCatalogResource(getStoreManagers, "Unable to load store managers.");
+}
+
+export function useStoreManagerOrders(
+  page = 1,
+  limit = 10
+): CatalogResourceState<OrderListResult> {
+  const load = useCallback(
+    () => getStoreManagerOrders(page, limit),
+    [page, limit]
+  );
+
+  return useCatalogResource(load, "Unable to load orders.");
 }
