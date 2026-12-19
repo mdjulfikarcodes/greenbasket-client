@@ -30,7 +30,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "Manage Store Managers",
-      href: "/dashboard/admin#store-managers",
+      href: "/dashboard/admin/store-managers",
       icon: UserCog,
     },
     {

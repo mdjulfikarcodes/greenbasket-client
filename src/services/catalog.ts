@@ -703,3 +703,74 @@ export async function deleteProduct(productId: string): Promise<void> {
     "Failed to delete the product. Please try again."
   );
 }
+
+function parseStoreManagerResponse(
+  payload: unknown,
+  status: number
+): StoreManagerProfile {
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new CatalogApiError(
+      "The store managers API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const manager = normalizeStoreManagerProfile(payload.data);
+
+  if (!manager) {
+    throw new CatalogApiError(
+      "The store managers API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return manager;
+}
+
+async function setStoreManagerActive(
+  storeManagerId: string,
+  isActive: boolean
+): Promise<StoreManagerProfile> {
+  const action = isActive ? "activate" : "deactivate";
+
+  return requestCatalog<StoreManagerProfile>(
+    `/admin/store-managers/${encodeURIComponent(storeManagerId)}/${action}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseStoreManagerResponse,
+    isActive
+      ? "Failed to activate the store manager account. Please try again."
+      : "Failed to deactivate the store manager account. Please try again."
+  );
+}
+
+/**
+ * Activates a Store Manager account via
+ * PATCH /api/admin/store-managers/:id/activate with an empty body.
+ * Requires an authenticated ADMIN session.
+ */
+export async function activateStoreManager(
+  storeManagerId: string
+): Promise<StoreManagerProfile> {
+  return setStoreManagerActive(storeManagerId, true);
+}
+
+/**
+ * Deactivates a Store Manager account via
+ * PATCH /api/admin/store-managers/:id/deactivate with an empty body.
+ * Requires an authenticated ADMIN session. The backend also revokes
+ * the manager's existing sessions.
+ */
+export async function deactivateStoreManager(
+  storeManagerId: string
+): Promise<StoreManagerProfile> {
+  return setStoreManagerActive(storeManagerId, false);
+}
