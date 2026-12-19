@@ -67,7 +67,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "Manager Profile",
-      href: "/dashboard/store-manager#profile",
+      href: "/dashboard/store-manager/profile",
       icon: Settings,
     },
   ],
