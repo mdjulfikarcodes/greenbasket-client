@@ -1,14 +1,22 @@
 import type {
   Category,
+  CreateCategoryInput,
+  CreateProductInput,
+  CreateStoreInput,
   Product,
   ProductListResult,
   ProductStoreSummary,
+  Store,
+  StoreManagerProfile,
+  UpdateCategoryInput,
 } from "@/types/catalog";
 
 export type CatalogErrorCode =
   | "CONFIGURATION"
   | "NETWORK"
   | "NOT_FOUND"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "SERVER"
   | "INVALID_RESPONSE";
 
@@ -49,24 +57,28 @@ function getApiBaseUrl(): string {
   return baseUrl;
 }
 
-async function requestCatalog(path: string): Promise<unknown> {
+async function requestCatalog<T>(
+  path: string,
+  init: RequestInit,
+  networkMessage: string,
+  parseResponse: (payload: unknown, status: number) => T,
+  fallbackMessage?: string
+): Promise<T> {
   const requestUrl = `${getApiBaseUrl()}${path}`;
   let response: Response;
 
   try {
     response = await fetch(requestUrl, {
-      method: "GET",
+      ...init,
       credentials: "include",
       cache: "no-store",
       headers: {
         Accept: "application/json",
+        ...init.headers,
       },
     });
   } catch {
-    throw new CatalogApiError(
-      "Unable to reach the GreenBasket API. Please check your connection and try again.",
-      "NETWORK"
-    );
+    throw new CatalogApiError(networkMessage, "NETWORK");
   }
 
   if (!response.ok) {
@@ -82,20 +94,35 @@ async function requestCatalog(path: string): Promise<unknown> {
       // Ignore non-JSON error bodies and fall back to a status-based message.
     }
 
-    const fallbackMessage =
-      response.status === 404
-        ? "The requested catalog data was not found."
-        : `The server returned an error (${response.status}) while loading catalog data.`;
+    const code: CatalogErrorCode =
+      response.status === 401
+        ? "UNAUTHORIZED"
+        : response.status === 403
+          ? "FORBIDDEN"
+          : response.status === 404
+            ? "NOT_FOUND"
+            : "SERVER";
+    const resolvedFallbackMessage =
+      fallbackMessage ??
+      (response.status === 401
+        ? "Your session has expired. Please log in again."
+        : response.status === 403
+          ? "You do not have permission to perform this action."
+          : response.status === 404
+            ? "The requested catalog data was not found."
+            : `The server returned an error (${response.status}) while loading catalog data.`);
 
     throw new CatalogApiError(
-      backendMessage || fallbackMessage,
-      response.status === 404 ? "NOT_FOUND" : "SERVER",
+      backendMessage || resolvedFallbackMessage,
+      code,
       response.status
     );
   }
 
+  let payload: unknown;
+
   try {
-    return await response.json();
+    payload = await response.json();
   } catch {
     throw new CatalogApiError(
       "The catalog API returned an invalid response.",
@@ -103,6 +130,17 @@ async function requestCatalog(path: string): Promise<unknown> {
       response.status
     );
   }
+
+  return parseResponse(payload, response.status);
+}
+
+async function requestCatalogData(path: string): Promise<unknown> {
+  return requestCatalog(
+    path,
+    { method: "GET" },
+    "Unable to reach the GreenBasket API. Please check your connection and try again.",
+    (payload) => payload
+  );
 }
 
 function normalizeCategory(rawCategory: unknown): Category | null {
@@ -185,16 +223,20 @@ function normalizeProduct(rawProduct: unknown): Product | null {
     categoryId:
       typeof rawProduct.categoryId === "string" ? rawProduct.categoryId : "",
     storeId: typeof rawProduct.storeId === "string" ? rawProduct.storeId : "",
+    ...(typeof rawProduct.storeManagerId === "string"
+      ? { storeManagerId: rawProduct.storeManagerId }
+      : {}),
     regularPrice: rawProduct.regularPrice,
     ...(discountedPrice !== undefined ? { discountedPrice } : {}),
     unit: typeof rawProduct.unit === "string" ? rawProduct.unit : "",
     stockQuantity,
     store: normalizeProductStore(rawProduct.store),
+    category: normalizeCategory(rawProduct.category),
   };
 }
 
 export async function getCategories(): Promise<Category[]> {
-  const payload = await requestCatalog("/categories");
+  const payload = await requestCatalogData("/categories");
 
   if (!isRecord(payload) || !Array.isArray(payload.data)) {
     throw new CatalogApiError(
@@ -218,7 +260,7 @@ export async function getProducts(
   }
 
   const queryString = searchParams.toString();
-  const payload = await requestCatalog(
+  const payload = await requestCatalogData(
     `/products${queryString ? `?${queryString}` : ""}`
   );
 
@@ -254,4 +296,410 @@ export async function getProducts(
             : 0,
     },
   };
+}
+
+/**
+ * Creates a product via POST /api/products. Requires an authenticated
+ * ADMIN or STORE_MANAGER session (credentials are sent with the
+ * request). No storeId is sent: the backend resolves the Store
+ * Manager's assigned store from the session.
+ */
+function parseProductResponse(payload: unknown, status: number): Product {
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new CatalogApiError(
+      "The product API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const product = normalizeProduct(payload.data);
+
+  if (!product) {
+    throw new CatalogApiError(
+      "The product API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return product;
+}
+export async function createProduct(
+  input: CreateProductInput
+): Promise<Product> {
+  const body: Record<string, unknown> = {
+    productName: input.productName,
+    description: input.description,
+    imageUrl: input.imageUrl,
+    categoryId: input.categoryId,
+    regularPrice: input.regularPrice,
+    unit: input.unit,
+    stockQuantity: input.stockQuantity,
+  };
+
+  if (input.discountedPrice !== undefined) {
+    body.discountedPrice = input.discountedPrice;
+  }
+
+  return requestCatalog<Product>(
+    "/products",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    },
+    "Unable to reach the GreenBasket API. Please check your connection and try again.",
+    parseProductResponse
+  );
+}
+
+function parseCategoryResponse(payload: unknown, status: number): Category {
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new CatalogApiError(
+      "The categories API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const category = normalizeCategory(payload.data);
+
+  if (!category) {
+    throw new CatalogApiError(
+      "The categories API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return category;
+}
+
+const CATEGORY_NETWORK_MESSAGE =
+  "Unable to reach the GreenBasket API. Please check your connection and try again.";
+
+/**
+ * Creates a category via POST /api/categories. Requires an
+ * authenticated ADMIN session (credentials are sent with the request).
+ */
+export async function createCategory(
+  input: CreateCategoryInput
+): Promise<Category> {
+  return requestCatalog<Category>(
+    "/categories",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(input),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseCategoryResponse,
+    "Failed to create the category. Please try again."
+  );
+}
+
+/**
+ * Updates a category via PATCH /api/categories/:id. Requires an
+ * authenticated ADMIN session (credentials are sent with the request).
+ */
+export async function updateCategory(
+  categoryId: string,
+  input: UpdateCategoryInput
+): Promise<Category> {
+  return requestCatalog<Category>(
+    `/categories/${encodeURIComponent(categoryId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(input),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseCategoryResponse,
+    "Failed to update the category. Please try again."
+  );
+}
+
+/**
+ * Deletes a category via DELETE /api/categories/:id. Requires an
+ * authenticated ADMIN session (credentials are sent with the request).
+ * The backend rejects deletion with 409 when products reference the
+ * category.
+ */
+export async function deleteCategory(categoryId: string): Promise<void> {
+  await requestCatalog<void>(
+    `/categories/${encodeURIComponent(categoryId)}`,
+    { method: "DELETE" },
+    CATEGORY_NETWORK_MESSAGE,
+    (payload, status) => {
+      if (!isRecord(payload) || payload.status !== "success") {
+        throw new CatalogApiError(
+          "The categories API returned an unexpected response format.",
+          "INVALID_RESPONSE",
+          status
+        );
+      }
+    },
+    "Failed to delete the category. Please try again."
+  );
+}
+
+function normalizeStoreManagerProfile(
+  rawManager: unknown
+): StoreManagerProfile | null {
+  if (!isRecord(rawManager)) {
+    return null;
+  }
+
+  if (
+    !isNonEmptyString(rawManager._id) ||
+    !isNonEmptyString(rawManager.name) ||
+    !isNonEmptyString(rawManager.email)
+  ) {
+    return null;
+  }
+
+  return {
+    _id: rawManager._id,
+    name: rawManager.name,
+    email: rawManager.email,
+    image:
+      typeof rawManager.image === "string" && rawManager.image.length > 0
+        ? rawManager.image
+        : null,
+    isActive: rawManager.isActive !== false,
+  };
+}
+
+function normalizeStore(rawStore: unknown): Store | null {
+  if (!isRecord(rawStore)) {
+    return null;
+  }
+
+  if (
+    !isNonEmptyString(rawStore._id) ||
+    !isNonEmptyString(rawStore.storeName) ||
+    !isNonEmptyString(rawStore.storeManagerId)
+  ) {
+    return null;
+  }
+
+  return {
+    _id: rawStore._id,
+    storeName: rawStore.storeName,
+    description:
+      typeof rawStore.description === "string" ? rawStore.description : "",
+    address: typeof rawStore.address === "string" ? rawStore.address : "",
+    contactNumber:
+      typeof rawStore.contactNumber === "string"
+        ? rawStore.contactNumber
+        : "",
+    email:
+      typeof rawStore.email === "string" && rawStore.email.length > 0
+        ? rawStore.email
+        : null,
+    storeManagerId: rawStore.storeManagerId,
+    storeManager: normalizeStoreManagerProfile(rawStore.storeManager),
+    isActive: rawStore.isActive === true,
+  };
+}
+
+function parseStoreListResponse(
+  payload: unknown,
+  status: number
+): Store[] {
+  if (!isRecord(payload) || !Array.isArray(payload.data)) {
+    throw new CatalogApiError(
+      "The stores API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return payload.data
+    .map(normalizeStore)
+    .filter((store): store is Store => store !== null);
+}
+
+function parseStoreResponse(payload: unknown, status: number): Store {
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new CatalogApiError(
+      "The stores API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const store = normalizeStore(payload.data);
+
+  if (!store) {
+    throw new CatalogApiError(
+      "The stores API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return store;
+}
+
+/**
+ * Lists stores via GET /api/stores. Requires an authenticated ADMIN
+ * session (credentials are sent with the request).
+ */
+export async function getStores(): Promise<Store[]> {
+  return requestCatalog<Store[]>(
+    "/stores?page=1&limit=100",
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    parseStoreListResponse,
+    "Failed to load stores. Please try again."
+  );
+}
+
+/**
+ * Lists registered STORE_MANAGER accounts via
+ * GET /api/admin/store-managers. Requires an authenticated ADMIN
+ * session (credentials are sent with the request).
+ */
+export async function getStoreManagers(): Promise<StoreManagerProfile[]> {
+  return requestCatalog<StoreManagerProfile[]>(
+    "/admin/store-managers?page=1&limit=100",
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    (payload, status) => {
+      if (!isRecord(payload) || !Array.isArray(payload.data)) {
+        throw new CatalogApiError(
+          "The store managers API returned an unexpected response format.",
+          "INVALID_RESPONSE",
+          status
+        );
+      }
+
+      return payload.data
+        .map(normalizeStoreManagerProfile)
+        .filter((manager): manager is StoreManagerProfile => manager !== null);
+    },
+    "Failed to load store managers. Please try again."
+  );
+}
+
+/**
+ * Creates a store via POST /api/stores, including the initial Store
+ * Manager assignment. Requires an authenticated ADMIN session.
+ */
+export async function createStore(input: CreateStoreInput): Promise<Store> {
+  const body: Record<string, unknown> = {
+    storeName: input.storeName,
+    description: input.description,
+    address: input.address,
+    contactNumber: input.contactNumber,
+    storeManagerId: input.storeManagerId,
+  };
+
+  if (input.email) {
+    body.email = input.email;
+  }
+
+  return requestCatalog<Store>(
+    "/stores",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseStoreResponse,
+    "Failed to create the store. Please try again."
+  );
+}
+
+/**
+ * Assigns (or reassigns) a Store Manager via
+ * PATCH /api/stores/:id with { storeManagerId }. Requires an
+ * authenticated ADMIN session. The backend validates that the user is
+ * an active STORE_MANAGER and re-points the store's products to the
+ * new manager on reassignment.
+ */
+export async function assignStoreManager(
+  storeId: string,
+  storeManagerId: string
+): Promise<Store> {
+  return requestCatalog<Store>(
+    `/stores/${encodeURIComponent(storeId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ storeManagerId }),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseStoreResponse,
+    "Failed to assign the store manager. Please try again."
+  );
+}
+
+/**
+ * Updates a product via PATCH /api/products/:id. Requires an
+ * authenticated ADMIN or STORE_MANAGER session (credentials are sent
+ * with the request). The backend enforces that a Store Manager can
+ * only update products belonging to their assigned store. No storeId
+ * is sent.
+ */
+export async function updateProduct(
+  productId: string,
+  input: Partial<CreateProductInput>
+): Promise<Product> {
+  const body: Record<string, unknown> = { ...input };
+
+  if (body.discountedPrice === undefined) {
+    delete body.discountedPrice;
+  }
+
+  return requestCatalog<Product>(
+    `/products/${encodeURIComponent(productId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseProductResponse,
+    "Failed to update the product. Please try again."
+  );
+}
+
+/**
+ * Deletes a product via DELETE /api/products/:id. Requires an
+ * authenticated ADMIN or STORE_MANAGER session (credentials are sent
+ * with the request). The backend enforces that a Store Manager can
+ * only delete products belonging to their assigned store.
+ */
+export async function deleteProduct(productId: string): Promise<void> {
+  await requestCatalog<void>(
+    `/products/${encodeURIComponent(productId)}`,
+    { method: "DELETE" },
+    CATEGORY_NETWORK_MESSAGE,
+    (payload, status) => {
+      if (!isRecord(payload) || payload.status !== "success") {
+        throw new CatalogApiError(
+          "The product API returned an unexpected response format.",
+          "INVALID_RESPONSE",
+          status
+        );
+      }
+    },
+    "Failed to delete the product. Please try again."
+  );
 }

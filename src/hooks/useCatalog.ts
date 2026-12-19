@@ -6,10 +6,17 @@ import {
   CatalogApiError,
   getCategories,
   getProducts,
+  getStoreManagers,
+  getStores,
   type CatalogErrorCode,
 } from "@/services/catalog";
 import { getProductDiscount } from "@/lib/products";
-import type { Category, Product } from "@/types/catalog";
+import type {
+  Category,
+  Product,
+  Store,
+  StoreManagerProfile,
+} from "@/types/catalog";
 
 export interface CatalogResourceState<T> {
   data: T | null;
@@ -100,4 +107,21 @@ export function useSpecialOfferProducts(
   );
 
   return useCatalogResource(load, "Unable to load special offers.");
+}
+
+export function useProducts(limit = 100): CatalogResourceState<Product[]> {
+  const load = useCallback(
+    () => getProducts({ limit }).then((result) => result.products),
+    [limit]
+  );
+
+  return useCatalogResource(load, "Unable to load products.");
+}
+
+export function useStores(): CatalogResourceState<Store[]> {
+  return useCatalogResource(getStores, "Unable to load stores.");
+}
+
+export function useStoreManagers(): CatalogResourceState<StoreManagerProfile[]> {
+  return useCatalogResource(getStoreManagers, "Unable to load store managers.");
 }

@@ -7,6 +7,7 @@ import {
   Settings,
   ShoppingCart,
   Store,
+  Tags,
   UserCog,
   Wallet,
 } from "lucide-react";
@@ -17,6 +18,16 @@ import type { DashboardNavItem, DashboardRoleMeta } from "@/types/dashboard";
 export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
   ADMIN: [
     { label: "Overview", href: "/dashboard/admin", icon: LayoutDashboard },
+    {
+      label: "Category Management",
+      href: "/dashboard/admin/categories",
+      icon: Tags,
+    },
+    {
+      label: "Store Management",
+      href: "/dashboard/admin/stores",
+      icon: Store,
+    },
     {
       label: "Manage Store Managers",
       href: "/dashboard/admin#store-managers",
@@ -41,12 +52,12 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "My Store",
-      href: "/dashboard/store-manager#my-store",
+      href: "/dashboard/store-manager/products",
       icon: Store,
     },
     {
-      label: "Add Products",
-      href: "/dashboard/store-manager#add-products",
+      label: "Add Product",
+      href: "/dashboard/store-manager/products/add",
       icon: PackagePlus,
     },
     {
