@@ -1009,6 +1009,101 @@ function parseOrderResponse(payload: unknown, status: number): Order {
   return order;
 }
 
+function parseOrderListResponse(
+  payload: unknown,
+  status: number,
+  page: number,
+  limit: number
+): OrderListResult {
+  if (!isRecord(payload) || !Array.isArray(payload.data)) {
+    throw new CatalogApiError(
+      "The orders API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const orders = payload.data
+    .map(normalizeOrder)
+    .filter((order): order is Order => order !== null);
+  const pagination = isRecord(payload.pagination) ? payload.pagination : null;
+
+  return {
+    orders,
+    pagination: {
+      total:
+        typeof pagination?.total === "number" ? pagination.total : orders.length,
+      page: typeof pagination?.page === "number" ? pagination.page : page,
+      limit: typeof pagination?.limit === "number" ? pagination.limit : limit,
+      totalPages:
+        typeof pagination?.totalPages === "number"
+          ? pagination.totalPages
+          : orders.length > 0
+            ? 1
+            : 0,
+    },
+  };
+}
+
+/**
+ * Lists the signed-in customer's orders via GET /api/orders. Requires an
+ * authenticated NORMAL_USER session (credentials are sent with the
+ * request); the backend scopes results to the session customer.
+ */
+export async function getCustomerOrders(
+  page = 1,
+  limit = 10
+): Promise<OrderListResult> {
+  const searchParams = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  return requestCatalog<OrderListResult>(
+    `/orders?${searchParams.toString()}`,
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    (payload, status) => parseOrderListResponse(payload, status, page, limit),
+    "Failed to load your orders. Please try again."
+  );
+}
+
+/**
+ * Fetches one of the signed-in customer's orders via GET /api/orders/:id.
+ * Requires an authenticated NORMAL_USER session; the backend enforces
+ * customer ownership.
+ */
+export async function getCustomerOrder(orderId: string): Promise<Order> {
+  return requestCatalog<Order>(
+    `/orders/${encodeURIComponent(orderId)}`,
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    parseOrderResponse,
+    "Failed to load the order details. Please try again."
+  );
+}
+
+/**
+ * Cancels an eligible customer order via PATCH /api/orders/:id/cancel with
+ * an empty body. Requires an authenticated NORMAL_USER session; the backend
+ * enforces customer ownership and allowed status transitions.
+ */
+export async function cancelCustomerOrder(orderId: string): Promise<Order> {
+  return requestCatalog<Order>(
+    `/orders/${encodeURIComponent(orderId)}/cancel`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseOrderResponse,
+    "Failed to cancel the order. Please try again."
+  );
+}
+
 /**
  * Lists the signed-in Store Manager's assigned-store orders via
  * GET /api/store-manager/orders. Requires an authenticated
@@ -1029,43 +1124,7 @@ export async function getStoreManagerOrders(
     `/store-manager/orders?${searchParams.toString()}`,
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
-    (payload, status) => {
-      if (!isRecord(payload) || !Array.isArray(payload.data)) {
-        throw new CatalogApiError(
-          "The orders API returned an unexpected response format.",
-          "INVALID_RESPONSE",
-          status
-        );
-      }
-
-      const orders = payload.data
-        .map(normalizeOrder)
-        .filter((order): order is Order => order !== null);
-      const pagination = isRecord(payload.pagination)
-        ? payload.pagination
-        : null;
-
-      return {
-        orders,
-        pagination: {
-          total:
-            typeof pagination?.total === "number"
-              ? pagination.total
-              : orders.length,
-          page: typeof pagination?.page === "number" ? pagination.page : page,
-          limit:
-            typeof pagination?.limit === "number"
-              ? pagination.limit
-              : limit,
-          totalPages:
-            typeof pagination?.totalPages === "number"
-              ? pagination.totalPages
-              : orders.length > 0
-                ? 1
-                : 0,
-        },
-      };
-    },
+    (payload, status) => parseOrderListResponse(payload, status, page, limit),
     "Failed to load orders. Please try again."
   );
 }

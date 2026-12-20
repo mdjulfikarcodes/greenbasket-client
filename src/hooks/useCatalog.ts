@@ -13,6 +13,7 @@ import {
   getAllProducts,
   getCart,
   getCategories,
+  getCustomerOrders,
   getProductById,
   getProducts,
   getStoreManagerOrders,
@@ -160,6 +161,15 @@ export function useStoreManagerOrders(
   );
 
   return useCatalogResource(load, "Unable to load orders.");
+}
+
+export function useCustomerOrders(
+  page = 1,
+  limit = 10
+): CatalogResourceState<OrderListResult> {
+  const load = useCallback(() => getCustomerOrders(page, limit), [page, limit]);
+
+  return useCatalogResource(load, "Unable to load your orders.");
 }
 
 export function useCart(): CatalogResourceState<Cart> {

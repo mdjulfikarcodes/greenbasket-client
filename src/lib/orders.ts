@@ -32,6 +32,10 @@ export function getAllowedNextStatuses(
   return ORDER_STATUS_TRANSITIONS[status];
 }
 
+export function isOrderCancellable(status: OrderStatus): boolean {
+  return getAllowedNextStatuses(status).includes("CANCELLED");
+}
+
 export function formatOrderDate(value: string): string {
   const date = new Date(value);
 

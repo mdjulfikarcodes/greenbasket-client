@@ -89,7 +89,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "My Orders",
-      href: "/dashboard/customer#my-orders",
+      href: "/dashboard/customer/orders",
       icon: Package,
     },
     {
