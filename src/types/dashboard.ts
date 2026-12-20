@@ -19,11 +19,11 @@ export interface DashboardRoleMeta {
 }
 
 export interface RecentCustomerOrder {
-  id?: string;
-  orderNumber?: string;
-  status?: string;
-  total?: number;
-  createdAt?: string;
+  id: string;
+  orderNumber: string;
+  status: string;
+  total: number;
+  createdAt: string;
 }
 
 export interface AdminDashboardOverview {
@@ -49,12 +49,11 @@ export interface StoreManagerDashboardOverview {
 }
 
 export interface CustomerDashboardOverview {
-  totalOrders?: number;
-  pendingOrders?: number;
-  completedOrders?: number;
-  cancelledOrders?: number;
-  recentOrdersCount?: number;
-  recentOrders?: RecentCustomerOrder[];
+  totalOrders: number;
+  pendingOrders: number;
+  completedOrders: number;
+  cancelledOrders: number;
+  recentOrders: RecentCustomerOrder[];
 }
 
 export interface DashboardChartPoint {

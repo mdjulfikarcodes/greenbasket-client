@@ -1,6 +1,7 @@
 import type {
   AdminDashboardOverview,
   CustomerDashboardOverview,
+  RecentCustomerOrder,
   StoreManagerDashboardOverview,
 } from "@/types/dashboard";
 
@@ -69,6 +70,74 @@ function parseStoreManagerOverview(
   }
 
   return stats as StoreManagerDashboardOverview;
+}
+
+const CUSTOMER_OVERVIEW_FIELDS = [
+  "totalOrders",
+  "pendingOrders",
+  "completedOrders",
+  "cancelledOrders",
+] as const;
+
+const RECENT_CUSTOMER_ORDERS_LIMIT = 5;
+
+function invalidCustomerOverview(status: number): DashboardOverviewError {
+  return new DashboardOverviewError(
+    "The customer overview API returned an incomplete or invalid response.",
+    "INVALID_RESPONSE",
+    status
+  );
+}
+
+function parseRecentCustomerOrder(
+  order: unknown,
+  status: number
+): RecentCustomerOrder {
+  if (!isRecord(order)) {
+    throw invalidCustomerOverview(status);
+  }
+
+  const { id, orderNumber, status: orderStatus, total, createdAt } = order;
+
+  if (
+    typeof id !== "string" ||
+    typeof orderNumber !== "string" ||
+    typeof orderStatus !== "string" ||
+    typeof total !== "number" ||
+    !Number.isFinite(total) ||
+    typeof createdAt !== "string"
+  ) {
+    throw invalidCustomerOverview(status);
+  }
+
+  return { id, orderNumber, status: orderStatus, total, createdAt };
+}
+
+function parseCustomerOverview(
+  payload: Record<string, unknown>,
+  status: number
+): CustomerDashboardOverview {
+  const stats = {} as Record<(typeof CUSTOMER_OVERVIEW_FIELDS)[number], number>;
+
+  for (const field of CUSTOMER_OVERVIEW_FIELDS) {
+    const value = payload[field];
+
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw invalidCustomerOverview(status);
+    }
+
+    stats[field] = value;
+  }
+
+  if (!Array.isArray(payload.recentOrders)) {
+    throw invalidCustomerOverview(status);
+  }
+
+  const recentOrders = payload.recentOrders
+    .slice(0, RECENT_CUSTOMER_ORDERS_LIMIT)
+    .map((order) => parseRecentCustomerOrder(order, status));
+
+  return { ...stats, recentOrders };
 }
 
 async function requestDashboardOverview<T>(
@@ -169,6 +238,7 @@ export function getStoreManagerDashboardOverview(): Promise<StoreManagerDashboar
 
 export function getCustomerDashboardOverview(): Promise<CustomerDashboardOverview> {
   return requestDashboardOverview<CustomerDashboardOverview>(
-    "/dashboard/customer/overview"
+    "/dashboard/customer/overview",
+    parseCustomerOverview
   );
 }

@@ -35,8 +35,7 @@ type CustomerNumericStatKey =
   | "totalOrders"
   | "pendingOrders"
   | "completedOrders"
-  | "cancelledOrders"
-  | "recentOrdersCount";
+  | "cancelledOrders";
 
 interface StatDefinition {
   title: string;
@@ -60,14 +59,9 @@ const CUSTOMER_STAT_DEFINITIONS: StatDefinition[] = [
   { title: "Pending Orders", key: "pendingOrders", icon: Clock3 },
   { title: "Completed Orders", key: "completedOrders", icon: CheckCircle2 },
   { title: "Cancelled Orders", key: "cancelledOrders", icon: XCircle },
-  { title: "Recent Orders", key: "recentOrdersCount", icon: History },
 ];
 
-function formatOrderCurrency(value?: number): string {
-  if (typeof value !== "number" || Number.isNaN(value)) {
-    return "—";
-  }
-
+function formatOrderCurrency(value: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -75,11 +69,7 @@ function formatOrderCurrency(value?: number): string {
   }).format(value);
 }
 
-function formatOrderDate(value?: string): string {
-  if (!value) {
-    return "—";
-  }
-
+function formatOrderDate(value: string): string {
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
@@ -92,9 +82,9 @@ function formatOrderDate(value?: string): string {
 }
 
 function getOrderStatusBadgeVariant(
-  status?: string
+  status: string
 ): "default" | "secondary" | "destructive" | "outline" {
-  const normalized = status?.toLowerCase();
+  const normalized = status.toLowerCase();
 
   if (
     normalized === "completed" ||
@@ -115,26 +105,8 @@ function getOrderStatusBadgeVariant(
   return "outline";
 }
 
-function getOrderIdentifier(order: RecentCustomerOrder): string {
-  return order.id ?? order.orderNumber ?? "—";
-}
-
-function getRecentOrdersValue(
-  data: CustomerDashboardOverview | null
-): number | null {
-  if (!data) {
-    return null;
-  }
-
-  if (typeof data.recentOrdersCount === "number") {
-    return data.recentOrdersCount;
-  }
-
-  if (Array.isArray(data.recentOrders)) {
-    return data.recentOrders.length;
-  }
-
-  return null;
+function getOrderNumber(order: RecentCustomerOrder): string {
+  return order.orderNumber.trim() || order.id;
 }
 
 export default function CustomerDashboardPage() {
@@ -163,119 +135,112 @@ export default function CustomerDashboardPage() {
       {error ? (
         <DashboardApiNotice
           variant={isUnavailable ? "unavailable" : "error"}
-          title={
-            isUnavailable
-              ? "Customer overview data is not available yet"
-              : "Unable to load customer overview"
-          }
+          title="Unable to load customer overview"
           message={
             isUnavailable
-              ? "The backend customer overview endpoint has not been connected yet. Statistics will appear here once the API is available."
+              ? "The customer overview endpoint was not found on the backend API. Check that the API is running and try again."
               : error
           }
-          onRetry={isUnavailable ? undefined : refetch}
+          onRetry={refetch}
         />
-      ) : null}
+      ) : (
+        <>
+          <section
+            aria-label="Customer overview statistics"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {isLoading
+              ? CUSTOMER_STAT_DEFINITIONS.map((definition) => (
+                  <DashboardStatCardSkeleton key={definition.key} />
+                ))
+              : data
+                ? CUSTOMER_STAT_DEFINITIONS.map((definition) => (
+                    <DashboardStatCard
+                      key={definition.key}
+                      title={definition.title}
+                      value={data[definition.key]}
+                      icon={definition.icon}
+                    />
+                  ))
+                : null}
+          </section>
 
-      <section
-        aria-label="Customer overview statistics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5"
-      >
-        {isLoading
-          ? CUSTOMER_STAT_DEFINITIONS.map((definition) => (
-              <DashboardStatCardSkeleton key={definition.key} />
-            ))
-          : CUSTOMER_STAT_DEFINITIONS.map((definition) => (
-              <DashboardStatCard
-                key={definition.key}
-                title={definition.title}
-                value={
-                  definition.key === "recentOrdersCount"
-                    ? getRecentOrdersValue(data)
-                    : data?.[definition.key] ?? null
-                }
-                icon={definition.icon}
-              />
-            ))}
-      </section>
-
-      <Card className="border-0 shadow-sm ring-1 ring-neutral-200/80">
-        <CardHeader>
-          <CardTitle className="text-neutral-900">Recent Orders</CardTitle>
-          <CardDescription>
-            Your latest GreenBasket orders from the backend overview API.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((row) => (
-                <div
-                  key={row}
-                  className="h-12 animate-pulse rounded-lg bg-neutral-200/80"
-                />
-              ))}
-            </div>
-          ) : recentOrders.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-200 text-xs font-semibold tracking-wider text-neutral-500 uppercase">
-                    <th className="px-3 py-2.5">Order</th>
-                    <th className="px-3 py-2.5">Status</th>
-                    <th className="px-3 py-2.5">Amount</th>
-                    <th className="px-3 py-2.5">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentOrders.map((order, index) => (
-                    <tr
-                      key={`${getOrderIdentifier(order)}-${index}`}
-                      className="border-b border-neutral-100 last:border-b-0"
-                    >
-                      <td className="px-3 py-3 font-medium text-neutral-900">
-                        {getOrderIdentifier(order)}
-                      </td>
-                      <td className="px-3 py-3">
-                        <Badge variant={getOrderStatusBadgeVariant(order.status)}>
-                          {order.status?.trim() || "—"}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-3 text-neutral-700">
-                        {formatOrderCurrency(order.total)}
-                      </td>
-                      <td className="px-3 py-3 text-neutral-600">
-                        {formatOrderDate(order.createdAt)}
-                      </td>
-                    </tr>
+          <Card className="border-0 shadow-sm ring-1 ring-neutral-200/80">
+            <CardHeader>
+              <CardTitle className="text-neutral-900">Recent Orders</CardTitle>
+              <CardDescription>
+                Your latest GreenBasket orders from the backend overview API.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3, 4, 5].map((row) => (
+                    <div
+                      key={row}
+                      className="h-12 animate-pulse rounded-lg bg-neutral-200/80"
+                    />
                   ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-200 bg-neutral-50/60 px-4 py-10 text-center">
-              <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <History className="size-5" />
-              </span>
-              <p className="text-sm font-medium text-neutral-700">
-                {error
-                  ? "Recent orders could not be loaded"
-                  : "No recent orders to display yet"}
-              </p>
-              <p className="max-w-sm text-xs leading-relaxed text-neutral-500">
-                {error
-                  ? "Recent orders will appear here once the backend overview API is available."
-                  : "Your latest orders will appear here as soon as there is order activity."}
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                </div>
+              ) : recentOrders.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-neutral-200 text-xs font-semibold tracking-wider text-neutral-500 uppercase">
+                        <th className="px-3 py-2.5">Order Number</th>
+                        <th className="px-3 py-2.5">Order Date</th>
+                        <th className="px-3 py-2.5">Total Amount</th>
+                        <th className="px-3 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentOrders.map((order) => (
+                        <tr
+                          key={order.id}
+                          className="border-b border-neutral-100 last:border-b-0"
+                        >
+                          <td className="px-3 py-3 font-medium text-neutral-900">
+                            {getOrderNumber(order)}
+                          </td>
+                          <td className="px-3 py-3 text-neutral-600">
+                            {formatOrderDate(order.createdAt)}
+                          </td>
+                          <td className="px-3 py-3 text-neutral-700">
+                            {formatOrderCurrency(order.total)}
+                          </td>
+                          <td className="px-3 py-3">
+                            <Badge variant={getOrderStatusBadgeVariant(order.status)}>
+                              {order.status}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-200 bg-neutral-50/60 px-4 py-10 text-center">
+                  <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <History className="size-5" />
+                  </span>
+                  <p className="text-sm font-medium text-neutral-700">
+                    No recent orders to display yet
+                  </p>
+                  <p className="max-w-sm text-xs leading-relaxed text-neutral-500">
+                    Your latest orders will appear here as soon as there is order
+                    activity.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-      <DashboardCharts
-        charts={CUSTOMER_CHART_PANELS}
-        isLoading={isLoading}
-      />
+          <DashboardCharts
+            charts={CUSTOMER_CHART_PANELS}
+            isLoading={isLoading}
+          />
+        </>
+      )}
     </div>
   );
 }
