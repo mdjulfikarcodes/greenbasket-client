@@ -141,3 +141,26 @@ export interface OrderListResult {
   orders: Order[];
   pagination: ProductListPagination;
 }
+
+export interface CartItem {
+  productId: string;
+  productName: string;
+  imageUrl: string;
+  storeId: string;
+  storeName: string;
+  unitPrice: number;
+  unit: string;
+  quantity: number;
+  stockQuantity: number;
+  subtotal: number;
+}
+
+export interface Cart {
+  _id: string | null;
+  customerId: string;
+  items: CartItem[];
+  totalQuantity: number;
+  subtotal: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}

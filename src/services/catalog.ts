@@ -1,4 +1,6 @@
 import type {
+  Cart,
+  CartItem,
   Category,
   CreateCategoryInput,
   CreateProductInput,
@@ -1047,5 +1049,171 @@ export async function updateStoreManagerOrderStatus(
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
     "Failed to update the order status. Please try again."
+  );
+}
+
+function normalizeCartItem(rawItem: unknown): CartItem | null {
+  if (!isRecord(rawItem)) {
+    return null;
+  }
+
+  if (
+    !isNonEmptyString(rawItem.productId) ||
+    !isNonEmptyString(rawItem.productName) ||
+    !isNonEmptyString(rawItem.storeId) ||
+    !isNonEmptyString(rawItem.storeName) ||
+    typeof rawItem.unitPrice !== "number" ||
+    !Number.isFinite(rawItem.unitPrice) ||
+    typeof rawItem.quantity !== "number" ||
+    !Number.isSafeInteger(rawItem.quantity) ||
+    rawItem.quantity < 1 ||
+    typeof rawItem.stockQuantity !== "number" ||
+    !Number.isFinite(rawItem.stockQuantity) ||
+    typeof rawItem.subtotal !== "number" ||
+    !Number.isFinite(rawItem.subtotal)
+  ) {
+    return null;
+  }
+
+  return {
+    productId: rawItem.productId,
+    productName: rawItem.productName,
+    imageUrl: typeof rawItem.imageUrl === "string" ? rawItem.imageUrl : "",
+    storeId: rawItem.storeId,
+    storeName: rawItem.storeName,
+    unitPrice: rawItem.unitPrice,
+    unit: typeof rawItem.unit === "string" ? rawItem.unit : "",
+    quantity: rawItem.quantity,
+    stockQuantity: rawItem.stockQuantity,
+    subtotal: rawItem.subtotal,
+  };
+}
+
+function normalizeCart(rawCart: unknown): Cart | null {
+  if (!isRecord(rawCart) || !Array.isArray(rawCart.items)) {
+    return null;
+  }
+
+  if (
+    !isNonEmptyString(rawCart.customerId) ||
+    typeof rawCart.totalQuantity !== "number" ||
+    !Number.isFinite(rawCart.totalQuantity) ||
+    typeof rawCart.subtotal !== "number" ||
+    !Number.isFinite(rawCart.subtotal)
+  ) {
+    return null;
+  }
+
+  if (
+    rawCart._id !== null &&
+    typeof rawCart._id !== "string"
+  ) {
+    return null;
+  }
+
+  if (
+    (rawCart.createdAt !== null && typeof rawCart.createdAt !== "string") ||
+    (rawCart.updatedAt !== null && typeof rawCart.updatedAt !== "string")
+  ) {
+    return null;
+  }
+
+  const items: CartItem[] = [];
+
+  for (const rawItem of rawCart.items) {
+    const item = normalizeCartItem(rawItem);
+
+    if (!item) {
+      return null;
+    }
+
+    items.push(item);
+  }
+
+  return {
+    _id: rawCart._id,
+    customerId: rawCart.customerId,
+    items,
+    totalQuantity: rawCart.totalQuantity,
+    subtotal: rawCart.subtotal,
+    createdAt: rawCart.createdAt,
+    updatedAt: rawCart.updatedAt,
+  };
+}
+
+function parseCartResponse(payload: unknown, status: number): Cart {
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new CatalogApiError(
+      "The cart API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const cart = normalizeCart(payload.data);
+
+  if (!cart) {
+    throw new CatalogApiError(
+      "The cart API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return cart;
+}
+
+/**
+ * Fetches the signed-in customer's cart via GET /api/cart. Requires an
+ * authenticated NORMAL_USER session (credentials are sent with the
+ * request); the backend scopes the cart to the session customer.
+ */
+export async function getCart(): Promise<Cart> {
+  return requestCatalog<Cart>(
+    "/cart",
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    parseCartResponse,
+    "Failed to load your cart. Please try again."
+  );
+}
+
+/**
+ * Updates a cart item's quantity via
+ * PATCH /api/cart/items/:productId with { quantity }. Requires an
+ * authenticated NORMAL_USER session. The backend validates stock and
+ * returns the updated cart with recalculated subtotals and totals.
+ */
+export async function updateCartItem(
+  productId: string,
+  quantity: number
+): Promise<Cart> {
+  return requestCatalog<Cart>(
+    `/cart/items/${encodeURIComponent(productId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ quantity }),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseCartResponse,
+    "Failed to update the cart item quantity. Please try again."
+  );
+}
+
+/**
+ * Removes a cart item via DELETE /api/cart/items/:productId. Requires an
+ * authenticated NORMAL_USER session. The backend returns the updated
+ * cart with recalculated subtotals and totals.
+ */
+export async function removeCartItem(productId: string): Promise<Cart> {
+  return requestCatalog<Cart>(
+    `/cart/items/${encodeURIComponent(productId)}`,
+    { method: "DELETE" },
+    CATEGORY_NETWORK_MESSAGE,
+    parseCartResponse,
+    "Failed to remove the cart item. Please try again."
   );
 }

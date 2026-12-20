@@ -79,7 +79,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "My Cart",
-      href: "/dashboard/customer#cart",
+      href: "/dashboard/customer/cart",
       icon: ShoppingCart,
     },
     {

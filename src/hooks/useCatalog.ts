@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 
 import {
   CatalogApiError,
   getAllProducts,
+  getCart,
   getCategories,
   getProducts,
   getStoreManagerOrders,
@@ -14,6 +21,7 @@ import {
 } from "@/services/catalog";
 import { getProductDiscount } from "@/lib/products";
 import type {
+  Cart,
   Category,
   OrderListResult,
   Product,
@@ -27,6 +35,7 @@ export interface CatalogResourceState<T> {
   error: string | null;
   errorCode: CatalogErrorCode | null;
   refetch: () => void;
+  setData: Dispatch<SetStateAction<T | null>>;
 }
 
 function useCatalogResource<T>(
@@ -80,7 +89,7 @@ function useCatalogResource<T>(
     setRequestToken((current) => current + 1);
   }, []);
 
-  return { data, isLoading, error, errorCode, refetch };
+  return { data, isLoading, error, errorCode, refetch, setData };
 }
 
 export function useCategories(): CatalogResourceState<Category[]> {
@@ -143,4 +152,8 @@ export function useStoreManagerOrders(
   );
 
   return useCatalogResource(load, "Unable to load orders.");
+}
+
+export function useCart(): CatalogResourceState<Cart> {
+  return useCatalogResource(getCart, "Unable to load your cart.");
 }
