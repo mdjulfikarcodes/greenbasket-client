@@ -40,6 +40,12 @@ export class CatalogApiError extends Error {
 export interface GetProductsOptions {
   page?: number;
   limit?: number;
+  categoryId?: string;
+}
+
+export interface GetAllProductsOptions {
+  limit?: number;
+  categoryId?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -190,6 +196,21 @@ function normalizeProductStore(rawStore: unknown): ProductStoreSummary | null {
     ...(typeof rawStore.isActive === "boolean"
       ? { isActive: rawStore.isActive }
       : {}),
+    ...(typeof rawStore.description === "string" &&
+    rawStore.description.trim().length > 0
+      ? { description: rawStore.description }
+      : {}),
+    ...(typeof rawStore.address === "string" &&
+    rawStore.address.trim().length > 0
+      ? { address: rawStore.address }
+      : {}),
+    ...(typeof rawStore.contactNumber === "string" &&
+    rawStore.contactNumber.trim().length > 0
+      ? { contactNumber: rawStore.contactNumber }
+      : {}),
+    ...(typeof rawStore.email === "string" && rawStore.email.trim().length > 0
+      ? { email: rawStore.email }
+      : {}),
   };
 }
 
@@ -269,6 +290,12 @@ export async function getProducts(
     searchParams.set("limit", String(options.limit));
   }
 
+  const categoryId = options.categoryId?.trim();
+
+  if (categoryId) {
+    searchParams.set("categoryId", categoryId);
+  }
+
   const queryString = searchParams.toString();
   const payload = await requestCatalogData(
     `/products${queryString ? `?${queryString}` : ""}`
@@ -313,14 +340,23 @@ export async function getProducts(
  * pagination (page/limit, limit max 100) until pagination.totalPages
  * is exhausted, so callers never silently see only the first page.
  */
-export async function getAllProducts(limit = 100): Promise<Product[]> {
-  const pageSize = Math.min(Math.max(limit, 1), 100);
-  const firstPage = await getProducts({ page: 1, limit: pageSize });
+export async function getAllProducts(
+  options: number | GetAllProductsOptions = {}
+): Promise<Product[]> {
+  const resolvedOptions =
+    typeof options === "number" ? { limit: options } : options;
+  const pageSize = Math.min(Math.max(resolvedOptions.limit ?? 100, 1), 100);
+  const categoryId = resolvedOptions.categoryId?.trim() || undefined;
+  const firstPage = await getProducts({
+    page: 1,
+    limit: pageSize,
+    categoryId,
+  });
   const allProducts = [...firstPage.products];
   const totalPages = firstPage.pagination.totalPages;
 
   for (let page = 2; page <= totalPages; page += 1) {
-    const nextPage = await getProducts({ page, limit: pageSize });
+    const nextPage = await getProducts({ page, limit: pageSize, categoryId });
 
     if (nextPage.products.length === 0) {
       break;
@@ -414,6 +450,31 @@ function parseCategoryResponse(payload: unknown, status: number): Category {
 
 const CATEGORY_NETWORK_MESSAGE =
   "Unable to reach the GreenBasket API. Please check your connection and try again.";
+
+const PRODUCT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+/**
+ * Fetches one product's complete details via GET /api/products/:id.
+ * The backend returns the product with populated category and store
+ * documents, and responds 404 ("Product not found.") when the product
+ * is missing or its store is inactive. Malformed IDs are reported as
+ * NOT_FOUND without calling the API.
+ */
+export async function getProductById(productId: string): Promise<Product> {
+  const normalizedId = productId.trim();
+
+  if (!PRODUCT_ID_PATTERN.test(normalizedId)) {
+    throw new CatalogApiError("Product not found.", "NOT_FOUND", 404);
+  }
+
+  return requestCatalog<Product>(
+    `/products/${normalizedId}`,
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    parseProductResponse,
+    "Failed to load product details. Please try again."
+  );
+}
 
 /**
  * Creates a category via POST /api/categories. Requires an
@@ -1215,5 +1276,31 @@ export async function removeCartItem(productId: string): Promise<Cart> {
     CATEGORY_NETWORK_MESSAGE,
     parseCartResponse,
     "Failed to remove the cart item. Please try again."
+  );
+}
+
+/**
+ * Adds a product to the signed-in customer's cart via
+ * POST /api/cart/items with { productId, quantity }. Requires an
+ * authenticated NORMAL_USER session. If the product is already in the
+ * cart the backend increments its quantity and returns the updated
+ * cart with recalculated subtotals and totals.
+ */
+export async function addCartItem(
+  productId: string,
+  quantity = 1
+): Promise<Cart> {
+  return requestCatalog<Cart>(
+    "/cart/items",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ productId, quantity }),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseCartResponse,
+    "Failed to add the product to your cart. Please try again."
   );
 }

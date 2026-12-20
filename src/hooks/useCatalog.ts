@@ -13,6 +13,7 @@ import {
   getAllProducts,
   getCart,
   getCategories,
+  getProductById,
   getProducts,
   getStoreManagerOrders,
   getStoreManagers,
@@ -130,8 +131,15 @@ export function useProducts(limit = 100): CatalogResourceState<Product[]> {
   return useCatalogResource(load, "Unable to load products.");
 }
 
-export function useAllProducts(): CatalogResourceState<Product[]> {
-  return useCatalogResource(getAllProducts, "Unable to load products.");
+export function useAllProducts(
+  categoryId?: string
+): CatalogResourceState<Product[]> {
+  const load = useCallback(
+    () => getAllProducts({ categoryId }),
+    [categoryId]
+  );
+
+  return useCatalogResource(load, "Unable to load products.");
 }
 
 export function useStores(): CatalogResourceState<Store[]> {
@@ -156,4 +164,15 @@ export function useStoreManagerOrders(
 
 export function useCart(): CatalogResourceState<Cart> {
   return useCatalogResource(getCart, "Unable to load your cart.");
+}
+
+export function useProduct(
+  productId: string
+): CatalogResourceState<Product> {
+  const load = useCallback(
+    () => getProductById(productId),
+    [productId]
+  );
+
+  return useCatalogResource(load, "Unable to load product details.");
 }

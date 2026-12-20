@@ -9,6 +9,10 @@ export interface ProductStoreSummary {
   _id: string;
   storeName: string;
   isActive?: boolean;
+  description?: string;
+  address?: string;
+  contactNumber?: string;
+  email?: string | null;
 }
 
 export interface Product {

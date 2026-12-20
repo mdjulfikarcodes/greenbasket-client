@@ -15,20 +15,18 @@ import {
   getDashboardPathForRole,
   normalizeAppRole,
 } from "@/lib/roles";
+import { useCartContext } from "@/providers/CartProvider";
 import type { NavbarUser } from "@/types/navigation";
 
 import { DesktopNav } from "./DesktopNav";
 import { MobileNav } from "./MobileNav";
 import { ProfileDropdown } from "./ProfileDropdown";
 
-export interface NavbarProps {
-  cartItemCount?: number;
-}
-
-export function Navbar({ cartItemCount = 0 }: NavbarProps) {
+export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = useSession();
+  const { itemCount } = useCartContext();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const sessionUser = session?.user;
@@ -43,7 +41,7 @@ export function Navbar({ cartItemCount = 0 }: NavbarProps) {
         role,
       }
     : null;
-  const safeCartCount = Math.max(0, cartItemCount);
+  const safeCartCount = Math.max(0, itemCount);
   const formattedCount = safeCartCount > 99 ? "99+" : safeCartCount;
   const isCartActive = isNavLinkActive(pathname, "/cart");
 
