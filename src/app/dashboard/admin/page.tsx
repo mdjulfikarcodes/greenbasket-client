@@ -16,6 +16,7 @@ import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
 import {
   DashboardStatCard,
   DashboardStatCardSkeleton,
+  type StatCurrency,
 } from "@/components/dashboard/DashboardStatCard";
 import { DashboardApiNotice } from "@/components/dashboard/DashboardStates";
 import { useDashboardOverview } from "@/hooks/useDashboardOverview";
@@ -30,6 +31,7 @@ interface StatDefinition {
   key: keyof AdminDashboardOverview;
   icon: LucideIcon;
   format?: "number" | "currency";
+  currency?: StatCurrency;
 }
 
 const ADMIN_STAT_DEFINITIONS: StatDefinition[] = [
@@ -45,6 +47,7 @@ const ADMIN_STAT_DEFINITIONS: StatDefinition[] = [
     key: "totalRevenue",
     icon: DollarSign,
     format: "currency",
+    currency: "BDT",
   },
 ];
 
@@ -82,40 +85,41 @@ export default function AdminDashboardPage() {
       {error ? (
         <DashboardApiNotice
           variant={isUnavailable ? "unavailable" : "error"}
-          title={
-            isUnavailable
-              ? "Admin overview data is not available yet"
-              : "Unable to load admin overview"
-          }
+          title="Unable to load admin overview"
           message={
             isUnavailable
-              ? "The backend admin overview endpoint has not been connected yet. Statistics will appear here once the API is available."
+              ? "The admin overview endpoint was not found on the backend API. Check that the API is running and try again."
               : error
           }
-          onRetry={isUnavailable ? undefined : refetch}
+          onRetry={refetch}
         />
-      ) : null}
+      ) : (
+        <>
+          <section
+            aria-label="Admin overview statistics"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {isLoading
+              ? ADMIN_STAT_DEFINITIONS.map((definition) => (
+                  <DashboardStatCardSkeleton key={definition.key} />
+                ))
+              : data
+                ? ADMIN_STAT_DEFINITIONS.map((definition) => (
+                    <DashboardStatCard
+                      key={definition.key}
+                      title={definition.title}
+                      value={data[definition.key]}
+                      icon={definition.icon}
+                      format={definition.format}
+                      currency={definition.currency}
+                    />
+                  ))
+                : null}
+          </section>
 
-      <section
-        aria-label="Admin overview statistics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {isLoading
-          ? ADMIN_STAT_DEFINITIONS.map((definition) => (
-              <DashboardStatCardSkeleton key={definition.key} />
-            ))
-          : ADMIN_STAT_DEFINITIONS.map((definition) => (
-              <DashboardStatCard
-                key={definition.key}
-                title={definition.title}
-                value={data?.[definition.key] ?? null}
-                icon={definition.icon}
-                format={definition.format}
-              />
-            ))}
-      </section>
-
-      <DashboardCharts charts={ADMIN_CHARTS} isLoading={isLoading} />
+          <DashboardCharts charts={ADMIN_CHARTS} isLoading={isLoading} />
+        </>
+      )}
     </div>
   );
 }

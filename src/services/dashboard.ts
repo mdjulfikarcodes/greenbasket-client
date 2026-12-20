@@ -38,6 +38,40 @@ type OverviewPayloadParser<T> = (
   status: number
 ) => T;
 
+const ADMIN_OVERVIEW_FIELDS = [
+  "totalCustomers",
+  "totalStoreManagers",
+  "totalStores",
+  "totalProducts",
+  "totalOrders",
+  "pendingOrders",
+  "deliveredOrders",
+  "totalRevenue",
+] as const;
+
+function parseAdminOverview(
+  payload: Record<string, unknown>,
+  status: number
+): AdminDashboardOverview {
+  const stats = {} as Record<(typeof ADMIN_OVERVIEW_FIELDS)[number], number>;
+
+  for (const field of ADMIN_OVERVIEW_FIELDS) {
+    const value = payload[field];
+
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new DashboardOverviewError(
+        "The admin overview API returned an incomplete or invalid statistics response.",
+        "INVALID_RESPONSE",
+        status
+      );
+    }
+
+    stats[field] = value;
+  }
+
+  return stats;
+}
+
 const STORE_MANAGER_OVERVIEW_FIELDS = [
   "totalProducts",
   "availableProducts",
@@ -225,7 +259,8 @@ async function requestDashboardOverview<T>(
 
 export function getAdminDashboardOverview(): Promise<AdminDashboardOverview> {
   return requestDashboardOverview<AdminDashboardOverview>(
-    "/dashboard/admin/overview"
+    "/dashboard/admin/overview",
+    parseAdminOverview
   );
 }
 

@@ -5,17 +5,35 @@ import { Card, CardContent } from "@/components/ui/card";
 
 type StatValueFormat = "number" | "currency";
 
+export type StatCurrency = "USD" | "BDT";
+
+const CURRENCY_FORMATTERS: Record<StatCurrency, Intl.NumberFormat> = {
+  USD: new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  }),
+  BDT: new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency: "BDT",
+    currencyDisplay: "narrowSymbol",
+    maximumFractionDigits: 2,
+  }),
+};
+
 export interface DashboardStatCardProps {
   title: string;
   value: number | string | null | undefined;
   icon: LucideIcon;
   format?: StatValueFormat;
+  currency?: StatCurrency;
   description?: string;
 }
 
 function formatStatValue(
   value: number | string | null | undefined,
-  format: StatValueFormat
+  format: StatValueFormat,
+  currency: StatCurrency
 ): string {
   if (value === null || value === undefined || value === "") {
     return "—";
@@ -26,11 +44,7 @@ function formatStatValue(
   }
 
   if (format === "currency") {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 2,
-    }).format(value);
+    return CURRENCY_FORMATTERS[currency].format(value);
   }
 
   return new Intl.NumberFormat("en-US").format(value);
@@ -41,10 +55,11 @@ export function DashboardStatCard({
   value,
   icon: Icon,
   format = "number",
+  currency = "USD",
   description,
 }: DashboardStatCardProps) {
   const hasValue = value !== null && value !== undefined && value !== "";
-  const formattedValue = formatStatValue(value, format);
+  const formattedValue = formatStatValue(value, format, currency);
 
   return (
     <Card className="border-0 py-5 shadow-sm ring-1 ring-neutral-200/80 transition-shadow duration-200 hover:shadow-md">

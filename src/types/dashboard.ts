@@ -27,14 +27,14 @@ export interface RecentCustomerOrder {
 }
 
 export interface AdminDashboardOverview {
-  totalCustomers?: number;
-  totalStoreManagers?: number;
-  totalStores?: number;
-  totalProducts?: number;
-  totalOrders?: number;
-  pendingOrders?: number;
-  deliveredOrders?: number;
-  totalRevenue?: number;
+  totalCustomers: number;
+  totalStoreManagers: number;
+  totalStores: number;
+  totalProducts: number;
+  totalOrders: number;
+  pendingOrders: number;
+  deliveredOrders: number;
+  totalRevenue: number;
 }
 
 export interface StoreManagerDashboardOverview {
