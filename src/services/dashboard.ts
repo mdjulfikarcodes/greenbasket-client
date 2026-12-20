@@ -32,7 +32,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-async function requestDashboardOverview<T>(path: string): Promise<T> {
+type OverviewPayloadParser<T> = (
+  payload: Record<string, unknown>,
+  status: number
+) => T;
+
+const STORE_MANAGER_OVERVIEW_FIELDS = [
+  "totalProducts",
+  "availableProducts",
+  "lowStockProducts",
+  "outOfStockProducts",
+  "totalOrders",
+  "pendingOrders",
+  "completedOrders",
+  "totalSales",
+] as const;
+
+function parseStoreManagerOverview(
+  payload: Record<string, unknown>,
+  status: number
+): StoreManagerDashboardOverview {
+  const stats: Partial<Record<(typeof STORE_MANAGER_OVERVIEW_FIELDS)[number], number>> = {};
+
+  for (const field of STORE_MANAGER_OVERVIEW_FIELDS) {
+    const value = payload[field];
+
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new DashboardOverviewError(
+        "The store manager overview API returned an incomplete or invalid statistics response.",
+        "INVALID_RESPONSE",
+        status
+      );
+    }
+
+    stats[field] = value;
+  }
+
+  return stats as StoreManagerDashboardOverview;
+}
+
+async function requestDashboardOverview<T>(
+  path: string,
+  parse?: OverviewPayloadParser<T>
+): Promise<T> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
 
   if (!baseUrl) {
@@ -107,7 +149,9 @@ async function requestDashboardOverview<T>(path: string): Promise<T> {
     );
   }
 
-  return normalizedPayload as T;
+  return parse
+    ? parse(normalizedPayload, response.status)
+    : (normalizedPayload as T);
 }
 
 export function getAdminDashboardOverview(): Promise<AdminDashboardOverview> {
@@ -118,7 +162,8 @@ export function getAdminDashboardOverview(): Promise<AdminDashboardOverview> {
 
 export function getStoreManagerDashboardOverview(): Promise<StoreManagerDashboardOverview> {
   return requestDashboardOverview<StoreManagerDashboardOverview>(
-    "/dashboard/store-manager/overview"
+    "/dashboard/store-manager/overview",
+    parseStoreManagerOverview
   );
 }
 

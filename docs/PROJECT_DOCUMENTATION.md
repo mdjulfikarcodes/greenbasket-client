@@ -379,18 +379,19 @@ src/components/dashboard/
 
 - Because dashboard routes do not render the main website Navbar, `DashboardHeader` and the desktop `DashboardSidebar` stick to the top of the viewport (`top-0`) and the sidebar spans `h-screen`. This removes the leftover `top-16` / `100vh - 4rem` Navbar offset so dashboard content begins directly below the Dashboard Header on all three dashboards without altering the header, sidebar, or content padding.
 
-### Overview API Service Preparation
+### Dashboard Overview API Integration
 
 - `src/services/dashboard.ts` provides separate backend overview service functions:
   - `getAdminDashboardOverview()` → `GET ${NEXT_PUBLIC_API_URL}/dashboard/admin/overview`
   - `getStoreManagerDashboardOverview()` → `GET ${NEXT_PUBLIC_API_URL}/dashboard/store-manager/overview`
   - `getCustomerDashboardOverview()` → `GET ${NEXT_PUBLIC_API_URL}/dashboard/customer/overview`
-- Requests use `credentials: "include"` and `cache: "no-store"`, and normalize either a direct overview object or a `{ data: ... }` wrapper.
-- `src/hooks/useDashboardOverview.ts` handles loading, success, retry, API error, and endpoint-unavailable states.
-- No hardcoded or mock statistics are used. Missing values render as `—`; unavailable endpoints (404) render an empty-state notice; failed requests render a clear API error state with a Retry action.
-- Dashboard types live in `src/types/dashboard.ts` and navigation configs in `src/constants/dashboard.ts`.
-- Chart components are prepared without adding a chart library; they display empty states until the backend returns chart series data.
-- Backend overview endpoints are still required in `greenbasket-server` for live statistics.
+- Requests use `credentials: "include"` (the Better Auth session cookie is forwarded to the Express API, which re-verifies it through the frontend-hosted auth server), `cache: "no-store"`, and normalize either a direct overview object or a `{ status, data }` wrapper.
+- **Store Manager overview contract:** the Express endpoint returns `{ "status": "success", "data": { totalProducts, availableProducts, lowStockProducts, outOfStockProducts, totalOrders, pendingOrders, completedOrders, totalSales } }` with all eight values as finite numbers, scoped server-side to the authenticated manager's assigned store. `StoreManagerDashboardOverview` in `src/types/dashboard.ts` now types all eight fields as required `number`s, and `parseStoreManagerOverview()` in `src/services/dashboard.ts` validates every field before the page receives it. An incomplete or non-numeric response raises a `DashboardOverviewError` with code `INVALID_RESPONSE`, so a successful response can never render a `—` placeholder.
+- **Store Manager page states (`src/app/dashboard/store-manager/page.tsx`):** loading renders eight `DashboardStatCardSkeleton` cards; success renders the eight live `DashboardStatCard` values (numeric `0` is formatted as `0`, and `totalSales` uses currency formatting such as `$0.00`); any failure (network, `401`/`403`, `404`, `500`, invalid payload) renders `DashboardApiNotice` with a meaningful message and a working **Retry** button, and the stat-card grid is not rendered in the error state so no `—` placeholders or fake values are shown. The previous "Store manager overview data is not available yet" message is no longer used for this page. Retry re-runs the request and restores the skeleton/loading state.
+- No hardcoded or mock statistics are used. Chart panels remain prepared components with empty states until the backend supplies chart series data.
+- `src/hooks/useDashboardOverview.ts` handles loading, success, retry, API error, and endpoint-unavailable states; navigation configs live in `src/constants/dashboard.ts`.
+- Admin and Customer overview pages still use the same prepared service pattern; their backend endpoints remain to be implemented.
+- **Verification note (frontend integration):** live testing used disposable Store Manager fixtures only (deleted afterward; no existing users or business records were modified). A fixture manager assigned to a store with three products (stock 50/5/0) and three orders plus decoy product/order rows in another store received exactly `totalProducts 3, availableProducts 2, lowStockProducts 1, outOfStockProducts 1, totalOrders 3, pendingOrders 2, completedOrders 1, totalSales 300.75`; the UI matched the API, showed no `—`, and stayed correct after a full reload. A second fixture manager with a single product and no orders received `totalProducts: 1` with numeric `0` for the other inventory/order counts and `$0.00` for Total Sales. An all-zero mocked success response rendered `0`/`$0.00` with no `—`. Loading rendered eight skeleton cards (verified with a delayed response). Forced `500`, `404`, and incomplete-payload responses each showed the error notice with Retry, and Retry recovered to live data once the failure was removed. Responsive checks at 390/768/1024/1440 showed all eight cards with no horizontal overflow. Backend authorization checks returned `401` unauthenticated, `403` for `NORMAL_USER` and `ADMIN`, and each manager fixture saw only its own assigned store's data. The pre-existing Store Manager account was inspected read-only (assigned store with one product, stock 694, so `totalProducts: 1` is expected), but its credentials were not available for an authenticated live session; existing account/business data was not modified.
 
 ---
 
@@ -400,7 +401,7 @@ src/components/dashboard/
 - **Phase 2 — Authentication & User Accounts**: Login and registration client functionality, validation, Better Auth client integration, Google OAuth triggers, and the frontend-hosted Better Auth server (`/api/auth/[...all]`, MongoDB adapter, role restrictions) are implemented; Migration Step 2 verified email/password login, registration, session persistence, logout, and role guards with temporary accounts (removed afterward). The previous Express backend auth remains available unchanged until migration is fully verified; ADMIN real-account login testing and the Google redirect-URI registration remain.
 - **Phase 3 — Catalog & Storefront**: Home Page 3-slide hero slider, dynamic categories, featured products, Special Offers, Why Choose GreenBasket, and How It Works are implemented. Product listing, search, filtering, and product detail views remain.
 - **Phase 4 — Cart, Checkout & Orders**: Backend cart and order APIs (including assigned-store Store Manager order list/detail/status endpoints) exist, and the frontend Manage Orders page is implemented. Customer cart/checkout and order-history frontends remain.
-- **Phase 5 — Role-Based Dashboards & Polish**: Role-based dashboard routing, shared responsive dashboard layout, overview summary cards, loading/error/empty states, and analytics chart preparation are implemented; backend overview APIs and secondary dashboard features remain.
+- **Phase 5 — Role-Based Dashboards & Polish**: Role-based dashboard routing, shared responsive dashboard layout, overview summary cards, loading/error/empty states, and analytics chart preparation are implemented. The Store Manager overview is connected to the live backend API; Admin and Customer overview endpoints and secondary dashboard features remain.
 
 ---
 
@@ -456,6 +457,7 @@ src/components/dashboard/
 ### Pending Assignment-10 Feature Requirements (Next Steps)
 - [ ] Review Assignment-10 PDF specification and verify any additional route/role details
 - [ ] Complete Better Auth migration verification: ADMIN real-account login test against the frontend-hosted server (requires authorized ADMIN credentials; none were available in Migration Step 2), register `http://localhost:3000/api/auth/callback/google` (or the deployed equivalent) in Google Cloud Console and retest Google login, review production cookie attributes, then retire Express backend auth in a later step (backend auth intentionally untouched in Migration Steps 1–2)
-- [ ] Implement the backend dashboard overview endpoints consumed by `src/services/dashboard.ts`
+- [x] Store Manager dashboard overview connected to `GET /api/dashboard/store-manager/overview` with required numeric response typing and field validation, live 8-stat rendering (`totalProducts` etc.), numeric zero formatting, skeleton loading, error-with-Retry states (including 404/500/invalid payloads), no `—` placeholders on valid values, reload persistence, and backend role/assigned-store isolation verified with disposable fixtures
+- [ ] Implement the Admin and Customer dashboard overview endpoints consumed by `src/services/dashboard.ts`
 - [ ] Build Shop/catalog listing, cart/checkout, and secondary dashboard feature pages
 - [ ] Complete end-to-end testing and production build validation

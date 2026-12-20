@@ -38,14 +38,14 @@ export interface AdminDashboardOverview {
 }
 
 export interface StoreManagerDashboardOverview {
-  totalProducts?: number;
-  availableProducts?: number;
-  lowStockProducts?: number;
-  outOfStockProducts?: number;
-  totalOrders?: number;
-  pendingOrders?: number;
-  completedOrders?: number;
-  totalSales?: number;
+  totalProducts: number;
+  availableProducts: number;
+  lowStockProducts: number;
+  outOfStockProducts: number;
+  totalOrders: number;
+  pendingOrders: number;
+  completedOrders: number;
+  totalSales: number;
 }
 
 export interface CustomerDashboardOverview {

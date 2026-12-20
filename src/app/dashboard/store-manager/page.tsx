@@ -89,40 +89,43 @@ export default function StoreManagerDashboardPage() {
       {error ? (
         <DashboardApiNotice
           variant={isUnavailable ? "unavailable" : "error"}
-          title={
-            isUnavailable
-              ? "Store manager overview data is not available yet"
-              : "Unable to load store manager overview"
-          }
+          title="Unable to load store manager overview"
           message={
             isUnavailable
-              ? "The backend store manager overview endpoint has not been connected yet. Statistics will appear here once the API is available."
+              ? "The store manager overview endpoint was not found on the backend API. Check that the API is running and try again."
               : error
           }
-          onRetry={isUnavailable ? undefined : refetch}
+          onRetry={refetch}
         />
-      ) : null}
+      ) : (
+        <>
+          <section
+            aria-label="Store manager overview statistics"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {isLoading
+              ? STORE_MANAGER_STAT_DEFINITIONS.map((definition) => (
+                  <DashboardStatCardSkeleton key={definition.key} />
+                ))
+              : data
+                ? STORE_MANAGER_STAT_DEFINITIONS.map((definition) => (
+                    <DashboardStatCard
+                      key={definition.key}
+                      title={definition.title}
+                      value={data[definition.key]}
+                      icon={definition.icon}
+                      format={definition.format}
+                    />
+                  ))
+                : null}
+          </section>
 
-      <section
-        aria-label="Store manager overview statistics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {isLoading
-          ? STORE_MANAGER_STAT_DEFINITIONS.map((definition) => (
-              <DashboardStatCardSkeleton key={definition.key} />
-            ))
-          : STORE_MANAGER_STAT_DEFINITIONS.map((definition) => (
-              <DashboardStatCard
-                key={definition.key}
-                title={definition.title}
-                value={data?.[definition.key] ?? null}
-                icon={definition.icon}
-                format={definition.format}
-              />
-            ))}
-      </section>
-
-      <DashboardCharts charts={STORE_MANAGER_CHARTS} isLoading={isLoading} />
+          <DashboardCharts
+            charts={STORE_MANAGER_CHARTS}
+            isLoading={isLoading}
+          />
+        </>
+      )}
     </div>
   );
 }
