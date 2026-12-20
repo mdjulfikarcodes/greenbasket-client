@@ -23,6 +23,7 @@ import { useCart } from "@/hooks/useCatalog";
 import { getAuthErrorMessage } from "@/lib/auth-utils";
 import { formatProductPrice } from "@/lib/products";
 import { removeCartItem, updateCartItem } from "@/services/catalog";
+import { useCartContext } from "@/providers/CartProvider";
 import type { CartItem } from "@/types/catalog";
 
 type CartActionType = "increase" | "decrease" | "remove";
@@ -111,6 +112,7 @@ function CartPageSkeleton() {
 export default function CustomerCartPage() {
   const { data: cart, isLoading, error, errorCode, refetch, setData } =
     useCart();
+  const { applyCart } = useCartContext();
   const [pendingAction, setPendingAction] = useState<PendingCartAction | null>(
     null
   );
@@ -142,6 +144,7 @@ export default function CustomerCartPage() {
     try {
       const updatedCart = await updateCartItem(item.productId, nextQuantity);
       setData(updatedCart);
+      applyCart(updatedCart);
     } catch (caughtError) {
       toast.error(
         getAuthErrorMessage(
@@ -164,6 +167,7 @@ export default function CustomerCartPage() {
     try {
       const updatedCart = await removeCartItem(item.productId);
       setData(updatedCart);
+      applyCart(updatedCart);
       toast.success(`${item.productName} removed from your cart.`);
     } catch (caughtError) {
       toast.error(

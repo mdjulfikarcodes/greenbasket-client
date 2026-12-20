@@ -22,6 +22,8 @@ import { DesktopNav } from "./DesktopNav";
 import { MobileNav } from "./MobileNav";
 import { ProfileDropdown } from "./ProfileDropdown";
 
+const CUSTOMER_CART_PATH = "/dashboard/customer/cart";
+
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -43,7 +45,11 @@ export function Navbar() {
     : null;
   const safeCartCount = Math.max(0, itemCount);
   const formattedCount = safeCartCount > 99 ? "99+" : safeCartCount;
-  const isCartActive = isNavLinkActive(pathname, "/cart");
+  const cartHref =
+    !isPending && !isAuthenticated
+      ? `/login?redirect=${encodeURIComponent(CUSTOMER_CART_PATH)}`
+      : CUSTOMER_CART_PATH;
+  const isCartActive = isNavLinkActive(pathname, CUSTOMER_CART_PATH);
 
   async function handleLogout() {
     if (isLoggingOut) {
@@ -98,7 +104,7 @@ export function Navbar() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
-            href="/cart"
+            href={cartHref}
             aria-label={`Shopping cart with ${safeCartCount} ${
               safeCartCount === 1 ? "item" : "items"
             }`}
@@ -166,6 +172,8 @@ export function Navbar() {
             isAuthLoading={isPending}
             user={user}
             dashboardHref={dashboardHref}
+            cartHref={cartHref}
+            isCartActive={isCartActive}
             cartItemCount={safeCartCount}
             onLogout={handleLogout}
             isLoggingOut={isLoggingOut}

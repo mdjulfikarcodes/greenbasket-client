@@ -39,6 +39,8 @@ interface MobileNavProps {
   isAuthLoading?: boolean;
   user?: NavbarUser | null;
   dashboardHref: string;
+  cartHref: string;
+  isCartActive: boolean;
   cartItemCount: number;
   onLogout?: () => void;
   isLoggingOut?: boolean;
@@ -49,6 +51,8 @@ export function MobileNav({
   isAuthLoading = false,
   user,
   dashboardHref,
+  cartHref,
+  isCartActive,
   cartItemCount,
   onLogout,
   isLoggingOut = false,
@@ -121,12 +125,12 @@ export function MobileNav({
             })}
 
             <Link
-              href="/cart"
+              href={cartHref}
               onClick={closeMenu}
-              aria-current={isNavLinkActive(pathname, "/cart") ? "page" : undefined}
+              aria-current={isCartActive ? "page" : undefined}
               className={cn(
                 "flex items-center justify-between rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors duration-200",
-                isNavLinkActive(pathname, "/cart")
+                isCartActive
                   ? "bg-primary/10 text-primary font-semibold"
                   : "text-neutral-700 hover:bg-neutral-100 hover:text-primary"
               )}
