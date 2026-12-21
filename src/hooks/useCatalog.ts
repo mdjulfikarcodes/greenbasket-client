@@ -22,6 +22,7 @@ import {
   getStoreManagers,
   getStores,
   type CatalogErrorCode,
+  type GetProductsOptions,
 } from "@/services/catalog";
 import { getProductDiscount } from "@/lib/products";
 import type {
@@ -30,6 +31,7 @@ import type {
   OrderListResult,
   PaymentStatus,
   Product,
+  ProductListResult,
   Store,
   StoreManagerProfile,
   Transaction,
@@ -143,6 +145,37 @@ export function useAllProducts(
   const load = useCallback(
     () => getAllProducts({ categoryId }),
     [categoryId]
+  );
+
+  return useCatalogResource(load, "Unable to load products.");
+}
+
+export function useProductList(
+  options: GetProductsOptions = {}
+): CatalogResourceState<ProductListResult> {
+  const {
+    page = 1,
+    limit = 12,
+    categoryId,
+    search,
+    minPrice,
+    maxPrice,
+    availability,
+    sort,
+  } = options;
+  const load = useCallback(
+    () =>
+      getProducts({
+        page,
+        limit,
+        categoryId,
+        search,
+        minPrice,
+        maxPrice,
+        availability,
+        sort,
+      }),
+    [page, limit, categoryId, search, minPrice, maxPrice, availability, sort]
   );
 
   return useCatalogResource(load, "Unable to load products.");

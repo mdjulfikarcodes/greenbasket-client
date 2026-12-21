@@ -12,7 +12,9 @@ import type {
   PaymentMethod,
   PaymentStatus,
   Product,
+  ProductAvailability,
   ProductListResult,
+  ProductSort,
   ProductStoreSummary,
   Store,
   StoreManagerProfile,
@@ -46,6 +48,11 @@ export interface GetProductsOptions {
   page?: number;
   limit?: number;
   categoryId?: string;
+  search?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  availability?: ProductAvailability;
+  sort?: ProductSort;
 }
 
 export interface GetAllProductsOptions {
@@ -282,7 +289,12 @@ export async function getCategories(): Promise<Category[]> {
     .filter((category): category is Category => category !== null);
 }
 
-export async function getProducts(
+const inFlightProductListRequests = new Map<
+  string,
+  Promise<ProductListResult>
+>();
+
+export function getProducts(
   options: GetProductsOptions = {}
 ): Promise<ProductListResult> {
   const searchParams = new URLSearchParams();
@@ -301,43 +313,88 @@ export async function getProducts(
     searchParams.set("categoryId", categoryId);
   }
 
-  const queryString = searchParams.toString();
-  const payload = await requestCatalogData(
-    `/products${queryString ? `?${queryString}` : ""}`
-  );
+  const search = options.search?.trim();
 
-  if (!isRecord(payload) || !Array.isArray(payload.data)) {
-    throw new CatalogApiError(
-      "The products API returned an unexpected response format.",
-      "INVALID_RESPONSE"
-    );
+  if (search) {
+    searchParams.set("search", search);
   }
 
-  const products = payload.data
-    .map(normalizeProduct)
-    .filter((product): product is Product => product !== null);
-  const pagination = isRecord(payload.pagination) ? payload.pagination : null;
+  if (
+    options.minPrice !== undefined &&
+    Number.isFinite(options.minPrice) &&
+    options.minPrice >= 0
+  ) {
+    searchParams.set("minPrice", String(options.minPrice));
+  }
 
-  return {
-    products,
-    pagination: {
-      total:
-        typeof pagination?.total === "number"
-          ? pagination.total
-          : products.length,
-      page: typeof pagination?.page === "number" ? pagination.page : 1,
-      limit:
-        typeof pagination?.limit === "number"
-          ? pagination.limit
-          : products.length,
-      totalPages:
-        typeof pagination?.totalPages === "number"
-          ? pagination.totalPages
-          : products.length > 0
-            ? 1
-            : 0,
-    },
-  };
+  if (
+    options.maxPrice !== undefined &&
+    Number.isFinite(options.maxPrice) &&
+    options.maxPrice >= 0
+  ) {
+    searchParams.set("maxPrice", String(options.maxPrice));
+  }
+
+  if (options.availability) {
+    searchParams.set("availability", options.availability);
+  }
+
+  if (options.sort) {
+    searchParams.set("sort", options.sort);
+  }
+
+  const queryString = searchParams.toString();
+  const path = `/products${queryString ? `?${queryString}` : ""}`;
+  const existingRequest = inFlightProductListRequests.get(path);
+
+  if (existingRequest) {
+    return existingRequest;
+  }
+
+  const request = (async () => {
+    const payload = await requestCatalogData(path);
+
+    if (!isRecord(payload) || !Array.isArray(payload.data)) {
+      throw new CatalogApiError(
+        "The products API returned an unexpected response format.",
+        "INVALID_RESPONSE"
+      );
+    }
+
+    const products = payload.data
+      .map(normalizeProduct)
+      .filter((product): product is Product => product !== null);
+    const pagination = isRecord(payload.pagination)
+      ? payload.pagination
+      : null;
+
+    return {
+      products,
+      pagination: {
+        total:
+          typeof pagination?.total === "number"
+            ? pagination.total
+            : products.length,
+        page: typeof pagination?.page === "number" ? pagination.page : 1,
+        limit:
+          typeof pagination?.limit === "number"
+            ? pagination.limit
+            : products.length,
+        totalPages:
+          typeof pagination?.totalPages === "number"
+            ? pagination.totalPages
+            : products.length > 0
+              ? 1
+              : 0,
+      },
+    };
+  })().finally(() => {
+    inFlightProductListRequests.delete(path);
+  });
+
+  inFlightProductListRequests.set(path, request);
+
+  return request;
 }
 
 /**

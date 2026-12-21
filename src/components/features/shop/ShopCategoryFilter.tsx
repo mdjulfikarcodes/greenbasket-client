@@ -12,6 +12,7 @@ const CATEGORY_CHIP_SKELETON_COUNT = 5;
 export interface ShopCategoryFilterProps {
   categories: Category[];
   activeCategoryId: string | null;
+  getCategoryHref: (categoryId: string | null) => string;
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -30,11 +31,13 @@ function getFilterChipClassName(isActive: boolean): string {
 export function ShopCategoryFilter({
   categories,
   activeCategoryId,
+  getCategoryHref,
   isLoading,
   error,
   onRetry,
 }: ShopCategoryFilterProps) {
   const isAllActive = activeCategoryId === null;
+  const allProductsHref = getCategoryHref(null);
 
   return (
     <section
@@ -55,7 +58,7 @@ export function ShopCategoryFilter({
 
         {activeCategoryId ? (
           <Link
-            href="/shop"
+            href={allProductsHref}
             scroll={false}
             className="text-xs font-semibold text-primary underline-offset-4 transition-colors duration-200 hover:underline"
           >
@@ -66,7 +69,7 @@ export function ShopCategoryFilter({
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Link
-          href="/shop"
+          href={allProductsHref}
           scroll={false}
           aria-current={isAllActive ? "page" : undefined}
           className={getFilterChipClassName(isAllActive)}
@@ -95,7 +98,7 @@ export function ShopCategoryFilter({
             return (
               <Link
                 key={category._id}
-                href={`/shop?categoryId=${encodeURIComponent(category._id)}`}
+                href={getCategoryHref(category._id)}
                 scroll={false}
                 aria-current={isActive ? "page" : undefined}
                 className={getFilterChipClassName(isActive)}

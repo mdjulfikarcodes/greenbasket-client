@@ -31,6 +31,10 @@ export interface Product {
   category: Category | null;
 }
 
+export type ProductAvailability = "in_stock" | "out_of_stock";
+
+export type ProductSort = "newest" | "price_asc" | "price_desc";
+
 export interface ProductListPagination {
   total: number;
   page: number;
