@@ -122,6 +122,11 @@ export interface OrderDeliveryInfo {
   address: string;
 }
 
+export interface CreateOrderInput {
+  deliveryInfo: OrderDeliveryInfo;
+  paymentMethod: PaymentMethod;
+}
+
 export interface Order {
   _id: string;
   orderNumber: string;
@@ -143,6 +148,27 @@ export interface Order {
 
 export interface OrderListResult {
   orders: Order[];
+  pagination: ProductListPagination;
+}
+
+export interface Transaction {
+  _id: string;
+  transactionId: string;
+  orderId: string;
+  orderNumber: string | null;
+  customerId: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  transactionTime: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransactionListResult {
+  transactions: Transaction[];
   pagination: ProductListPagination;
 }
 

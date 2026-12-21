@@ -10,6 +10,8 @@ import {
 
 import {
   CatalogApiError,
+  getAdminTransaction,
+  getAdminTransactions,
   getAllProducts,
   getCart,
   getCategories,
@@ -26,9 +28,12 @@ import type {
   Cart,
   Category,
   OrderListResult,
+  PaymentStatus,
   Product,
   Store,
   StoreManagerProfile,
+  Transaction,
+  TransactionListResult,
 } from "@/types/catalog";
 
 export interface CatalogResourceState<T> {
@@ -174,6 +179,30 @@ export function useCustomerOrders(
 
 export function useCart(): CatalogResourceState<Cart> {
   return useCatalogResource(getCart, "Unable to load your cart.");
+}
+
+export function useAdminTransactions(
+  page = 1,
+  limit = 10,
+  paymentStatus?: PaymentStatus
+): CatalogResourceState<TransactionListResult> {
+  const load = useCallback(
+    () => getAdminTransactions(page, limit, paymentStatus),
+    [page, limit, paymentStatus]
+  );
+
+  return useCatalogResource(load, "Unable to load transactions.");
+}
+
+export function useAdminTransaction(
+  transactionId: string
+): CatalogResourceState<Transaction> {
+  const load = useCallback(
+    () => getAdminTransaction(transactionId),
+    [transactionId]
+  );
+
+  return useCatalogResource(load, "Unable to load transaction details.");
 }
 
 export function useProduct(

@@ -35,7 +35,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "Manage Transactions",
-      href: "/dashboard/admin#transactions",
+      href: "/dashboard/admin/transactions",
       icon: CreditCard,
     },
     {
@@ -84,7 +84,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "Checkout",
-      href: "/dashboard/customer#checkout",
+      href: "/dashboard/customer/checkout",
       icon: Wallet,
     },
     {

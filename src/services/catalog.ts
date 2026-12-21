@@ -3,16 +3,21 @@ import type {
   CartItem,
   Category,
   CreateCategoryInput,
+  CreateOrderInput,
   CreateProductInput,
   CreateStoreInput,
   Order,
   OrderListResult,
   OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
   Product,
   ProductListResult,
   ProductStoreSummary,
   Store,
   StoreManagerProfile,
+  Transaction,
+  TransactionListResult,
   UpdateCategoryInput,
 } from "@/types/catalog";
 
@@ -879,6 +884,18 @@ const ORDER_STATUSES: readonly OrderStatus[] = [
   "CANCELLED",
 ];
 
+const PAYMENT_METHODS: readonly PaymentMethod[] = [
+  "CASH_ON_DELIVERY",
+  "ONLINE_PAYMENT",
+];
+
+const PAYMENT_STATUSES: readonly PaymentStatus[] = [
+  "PENDING",
+  "PAID",
+  "FAILED",
+  "REFUNDED",
+];
+
 function normalizeOrderItem(rawItem: unknown) {
   if (!isRecord(rawItem)) {
     return null;
@@ -1084,6 +1101,38 @@ export async function getCustomerOrder(orderId: string): Promise<Order> {
 }
 
 /**
+ * Places the signed-in customer's order via POST /api/orders using the
+ * backend-supported deliveryInfo and paymentMethod fields. Requires an
+ * authenticated NORMAL_USER session; the backend builds the order from the
+ * session customer's cart, calculates all totals server-side, sets payment
+ * status to PENDING, and clears the cart on success.
+ */
+export async function createCustomerOrder(
+  input: CreateOrderInput
+): Promise<Order> {
+  return requestCatalog<Order>(
+    "/orders",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        deliveryInfo: {
+          customerName: input.deliveryInfo.customerName,
+          contactNumber: input.deliveryInfo.contactNumber,
+          address: input.deliveryInfo.address,
+        },
+        paymentMethod: input.paymentMethod,
+      }),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    parseOrderResponse,
+    "Failed to place your order. Please try again."
+  );
+}
+
+/**
  * Cancels an eligible customer order via PATCH /api/orders/:id/cancel with
  * an empty body. Requires an authenticated NORMAL_USER session; the backend
  * enforces customer ownership and allowed status transitions.
@@ -1169,6 +1218,205 @@ export async function updateStoreManagerOrderStatus(
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
     "Failed to update the order status. Please try again."
+  );
+}
+
+function normalizeTransaction(rawTransaction: unknown): Transaction | null {
+  if (!isRecord(rawTransaction)) {
+    return null;
+  }
+
+  const paymentMethod = rawTransaction.paymentMethod;
+  const paymentStatus = rawTransaction.paymentStatus;
+
+  if (
+    !isNonEmptyString(rawTransaction._id) ||
+    !isNonEmptyString(rawTransaction.transactionId) ||
+    !isNonEmptyString(rawTransaction.orderId) ||
+    !isNonEmptyString(rawTransaction.customerId) ||
+    typeof rawTransaction.amount !== "number" ||
+    !Number.isFinite(rawTransaction.amount) ||
+    !PAYMENT_METHODS.includes(paymentMethod as PaymentMethod) ||
+    !PAYMENT_STATUSES.includes(paymentStatus as PaymentStatus) ||
+    !isNonEmptyString(rawTransaction.transactionTime)
+  ) {
+    return null;
+  }
+
+  if (
+    (rawTransaction.orderNumber !== null &&
+      rawTransaction.orderNumber !== undefined &&
+      typeof rawTransaction.orderNumber !== "string") ||
+    (rawTransaction.customerName !== null &&
+      rawTransaction.customerName !== undefined &&
+      typeof rawTransaction.customerName !== "string") ||
+    (rawTransaction.customerEmail !== null &&
+      rawTransaction.customerEmail !== undefined &&
+      typeof rawTransaction.customerEmail !== "string")
+  ) {
+    return null;
+  }
+
+  return {
+    _id: rawTransaction._id,
+    transactionId: rawTransaction.transactionId,
+    orderId: rawTransaction.orderId,
+    orderNumber:
+      typeof rawTransaction.orderNumber === "string"
+        ? rawTransaction.orderNumber
+        : null,
+    customerId: rawTransaction.customerId,
+    customerName:
+      typeof rawTransaction.customerName === "string"
+        ? rawTransaction.customerName
+        : null,
+    customerEmail:
+      typeof rawTransaction.customerEmail === "string"
+        ? rawTransaction.customerEmail
+        : null,
+    amount: rawTransaction.amount,
+    paymentMethod: paymentMethod as PaymentMethod,
+    paymentStatus: paymentStatus as PaymentStatus,
+    transactionTime: rawTransaction.transactionTime,
+    createdAt:
+      typeof rawTransaction.createdAt === "string"
+        ? rawTransaction.createdAt
+        : "",
+    updatedAt:
+      typeof rawTransaction.updatedAt === "string"
+        ? rawTransaction.updatedAt
+        : "",
+  };
+}
+
+function parseTransactionResponse(
+  payload: unknown,
+  status: number
+): Transaction {
+  if (!isRecord(payload) || !isRecord(payload.data)) {
+    throw new CatalogApiError(
+      "The transactions API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const transaction = normalizeTransaction(payload.data);
+
+  if (!transaction) {
+    throw new CatalogApiError(
+      "The transactions API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  return transaction;
+}
+
+function parseTransactionListResponse(
+  payload: unknown,
+  status: number,
+  page: number,
+  limit: number
+): TransactionListResult {
+  if (!isRecord(payload) || !Array.isArray(payload.data)) {
+    throw new CatalogApiError(
+      "The transactions API returned an unexpected response format.",
+      "INVALID_RESPONSE",
+      status
+    );
+  }
+
+  const transactions: Transaction[] = [];
+
+  for (const rawTransaction of payload.data) {
+    const transaction = normalizeTransaction(rawTransaction);
+
+    if (!transaction) {
+      throw new CatalogApiError(
+        "The transactions API returned an unexpected response format.",
+        "INVALID_RESPONSE",
+        status
+      );
+    }
+
+    transactions.push(transaction);
+  }
+
+  const pagination = isRecord(payload.pagination) ? payload.pagination : null;
+
+  return {
+    transactions,
+    pagination: {
+      total:
+        typeof pagination?.total === "number" &&
+        Number.isFinite(pagination.total)
+          ? pagination.total
+          : transactions.length,
+      page:
+        typeof pagination?.page === "number" && Number.isFinite(pagination.page)
+          ? pagination.page
+          : page,
+      limit:
+        typeof pagination?.limit === "number" &&
+        Number.isFinite(pagination.limit)
+          ? pagination.limit
+          : limit,
+      totalPages:
+        typeof pagination?.totalPages === "number" &&
+        Number.isFinite(pagination.totalPages)
+          ? pagination.totalPages
+          : transactions.length > 0
+            ? 1
+            : 0,
+    },
+  };
+}
+
+/**
+ * Lists all payment transactions via GET /api/admin/transactions. Requires
+ * an authenticated ADMIN session. Supports backend pagination and optional
+ * paymentStatus filtering (PENDING, PAID, FAILED, REFUNDED).
+ */
+export async function getAdminTransactions(
+  page = 1,
+  limit = 10,
+  paymentStatus?: PaymentStatus
+): Promise<TransactionListResult> {
+  const searchParams = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (paymentStatus) {
+    searchParams.set("paymentStatus", paymentStatus);
+  }
+
+  return requestCatalog<TransactionListResult>(
+    `/admin/transactions?${searchParams.toString()}`,
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    (payload, status) =>
+      parseTransactionListResponse(payload, status, page, limit),
+    "Failed to load transactions. Please try again."
+  );
+}
+
+/**
+ * Fetches one payment transaction via
+ * GET /api/admin/transactions/:transactionId. Requires an authenticated
+ * ADMIN session. Transaction data is read-only.
+ */
+export async function getAdminTransaction(
+  transactionId: string
+): Promise<Transaction> {
+  return requestCatalog<Transaction>(
+    `/admin/transactions/${encodeURIComponent(transactionId)}`,
+    { method: "GET" },
+    CATEGORY_NETWORK_MESSAGE,
+    parseTransactionResponse,
+    "Failed to load the transaction details. Please try again."
   );
 }
 

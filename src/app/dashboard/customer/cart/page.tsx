@@ -425,7 +425,7 @@ export default function CustomerCartPage() {
                 </dl>
 
                 <Link
-                  href="/dashboard/customer#checkout"
+                  href="/dashboard/customer/checkout"
                   className={cn(
                     buttonVariants({ variant: "default" }),
                     "h-10 w-full gap-2 rounded-lg px-4 text-sm font-semibold shadow-xs"
