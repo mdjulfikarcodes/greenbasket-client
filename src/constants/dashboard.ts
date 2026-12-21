@@ -40,7 +40,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "Admin Profile",
-      href: "/dashboard/admin#profile",
+      href: "/dashboard/admin/profile",
       icon: Settings,
     },
   ],
