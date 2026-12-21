@@ -94,7 +94,7 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
     },
     {
       label: "Profile Management",
-      href: "/dashboard/customer#profile",
+      href: "/dashboard/customer/profile",
       icon: Settings,
     },
   ],
