@@ -13,6 +13,19 @@ export type RegisterField =
   | "password"
   | "role";
 
+export type ForgotPasswordField = "email";
+
+export type ResetPasswordField = "password" | "confirmPassword";
+
+export interface ForgotPasswordFormValues {
+  email: string;
+}
+
+export interface ResetPasswordFormValues {
+  password: string;
+  confirmPassword: string;
+}
+
 export interface LoginFormValues {
   email: string;
   password: string;
@@ -60,6 +73,64 @@ export function validateLoginForm(
   return errors;
 }
 
+export function getPasswordValidationError(
+  password: string
+): string | undefined {
+  if (!password) {
+    return "Password is required.";
+  }
+
+  const missingRequirements: string[] = [];
+
+  if (password.length < 6) {
+    missingRequirements.push("at least 6 characters");
+  }
+  if (!/[A-Z]/.test(password)) {
+    missingRequirements.push("one uppercase letter");
+  }
+  if (!/[a-z]/.test(password)) {
+    missingRequirements.push("one lowercase letter");
+  }
+
+  if (missingRequirements.length > 0) {
+    return `Password must contain ${missingRequirements.join(", ")}.`;
+  }
+
+  return undefined;
+}
+
+export function validateForgotPasswordForm(
+  values: ForgotPasswordFormValues
+): FieldErrors<ForgotPasswordField> {
+  const errors: FieldErrors<ForgotPasswordField> = {};
+  const emailError = validateEmail(values.email);
+
+  if (emailError) {
+    errors.email = emailError;
+  }
+
+  return errors;
+}
+
+export function validateResetPasswordForm(
+  values: ResetPasswordFormValues
+): FieldErrors<ResetPasswordField> {
+  const errors: FieldErrors<ResetPasswordField> = {};
+  const passwordError = getPasswordValidationError(values.password);
+
+  if (passwordError) {
+    errors.password = passwordError;
+  }
+
+  if (!values.confirmPassword) {
+    errors.confirmPassword = "Please confirm your password.";
+  } else if (values.password !== values.confirmPassword) {
+    errors.confirmPassword = "Passwords do not match.";
+  }
+
+  return errors;
+}
+
 export function validateRegisterForm(
   values: RegisterFormValues
 ): FieldErrors<RegisterField> {
@@ -88,24 +159,9 @@ export function validateRegisterForm(
     }
   }
 
-  if (!values.password) {
-    errors.password = "Password is required.";
-  } else {
-    const missingRequirements: string[] = [];
-
-    if (values.password.length < 6) {
-      missingRequirements.push("at least 6 characters");
-    }
-    if (!/[A-Z]/.test(values.password)) {
-      missingRequirements.push("one uppercase letter");
-    }
-    if (!/[a-z]/.test(values.password)) {
-      missingRequirements.push("one lowercase letter");
-    }
-
-    if (missingRequirements.length > 0) {
-      errors.password = `Password must contain ${missingRequirements.join(", ")}.`;
-    }
+  const passwordError = getPasswordValidationError(values.password);
+  if (passwordError) {
+    errors.password = passwordError;
   }
 
   if (values.role !== "NORMAL_USER" && values.role !== "STORE_MANAGER") {
@@ -151,6 +207,33 @@ export function getRequestedRedirect(search: string): string | null {
 
 export function getRoleHomePath(role: unknown): string {
   return getDashboardPathForRole(role) ?? "/";
+}
+
+export function getOAuthErrorMessage(errorCode: string | null | undefined): string {
+  switch (errorCode) {
+    case "access_denied":
+      return "Google sign-in was cancelled.";
+    case "ACCOUNT_DEACTIVATED":
+      return "This store manager account has been deactivated. Contact an administrator.";
+    case "account_not_linked":
+      return "An account with this email already exists. Sign in with your email and password instead.";
+    case "account_already_linked_to_different_user":
+      return "This Google account is already linked to another GreenBasket account.";
+    case "email_not_found":
+    case "email_not_verified":
+    case "email_does_not_match":
+      return "Google did not provide a verified email address for this account. Please try again with a different Google account.";
+    case "state_not_found":
+    case "state_mismatch":
+    case "invalid_callback_request":
+      return "Your Google sign-in session expired or could not be verified. Please try again.";
+    case "INVALID_ROLE":
+      return "The selected account role is not valid for Google sign-in. Choose Normal User or Store Manager and try again.";
+    case "ROLE_CHANGE_NOT_ALLOWED":
+      return "Your account role cannot be changed through Google sign-in. Sign in with the account's existing role instead.";
+    default:
+      return "Google sign-in could not be completed. Please try again.";
+  }
 }
 
 export function getAuthErrorMessage(error: unknown, fallback: string): string {

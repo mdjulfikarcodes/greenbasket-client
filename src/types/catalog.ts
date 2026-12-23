@@ -131,6 +131,16 @@ export interface CreateOrderInput {
   paymentMethod: PaymentMethod;
 }
 
+export interface PaymentInitData {
+  transactionId: string;
+  orderId: string;
+  orderNumber: string | null;
+  amount: number;
+  currency: string;
+  paymentStatus: "PENDING";
+  gatewayPageURL: string;
+}
+
 export interface Order {
   _id: string;
   orderNumber: string;

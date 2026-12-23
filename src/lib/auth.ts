@@ -1,9 +1,16 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { nextCookies } from "better-auth/next-js";
 import { APIError, betterAuth, type StandardSchemaV1 } from "better-auth";
+import {
+  addOAuthServerContext,
+  createAuthMiddleware,
+  getOAuthState,
+} from "better-auth/api";
 import { ObjectId } from "mongodb";
 
+import { getGoogleOAuthConfig } from "@/lib/auth-config";
 import { getDb, getMongoClient } from "@/lib/db";
+import { sendPasswordResetEmail } from "@/lib/email";
 
 // Server-only Better Auth configuration hosted by Next.js.
 // This mirrors the previous Express backend configuration in
@@ -129,16 +136,9 @@ const trustedOrigins = [
   ),
 ];
 
-const googleClientId = readOptionalEnv("GOOGLE_CLIENT_ID");
-const googleClientSecret = readOptionalEnv("GOOGLE_CLIENT_SECRET");
+const googleOAuthConfig = getGoogleOAuthConfig();
 
-export const isGoogleAuthEnabled = Boolean(googleClientId && googleClientSecret);
-
-if ((googleClientId && !googleClientSecret) || (!googleClientId && googleClientSecret)) {
-  console.warn(
-    "[auth] Google OAuth is disabled because both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required.",
-  );
-}
+export const isGoogleAuthEnabled = googleOAuthConfig !== null;
 
 export const auth = betterAuth({
   baseURL: betterAuthUrl,
@@ -155,13 +155,18 @@ export const auth = betterAuth({
     // Matches the minimum password length validated by the frontend.
     minPasswordLength: 6,
     maxPasswordLength: 128,
+    // Reset tokens expire after one hour; the email copy states the same limit.
+    resetPasswordTokenExpiresIn: 60 * 60,
+    sendResetPassword: async ({ user, url }) => {
+      await sendPasswordResetEmail({ to: user.email, url });
+    },
   },
   socialProviders: {
-    ...(googleClientId && googleClientSecret
+    ...(googleOAuthConfig
       ? {
           google: {
-            clientId: googleClientId,
-            clientSecret: googleClientSecret,
+            clientId: googleOAuthConfig.clientId,
+            clientSecret: googleOAuthConfig.clientSecret,
           },
         }
       : {}),
@@ -189,12 +194,34 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
-          const role = (user as { role?: unknown }).role ?? DEFAULT_USER_ROLE;
+          const explicitRole = (user as { role?: unknown }).role;
+          let role: PublicUserRole = DEFAULT_USER_ROLE;
 
-          if (!isPublicUserRole(role)) {
-            throw new APIError("BAD_REQUEST", {
-              message: "Role must be either NORMAL_USER or STORE_MANAGER.",
-            });
+          // Better Auth applies the schema defaultValue for `role` to OAuth
+          // provider profiles too, so the role field alone cannot distinguish
+          // public sign-up input from the default. Prefer the server-validated
+          // role stored in the OAuth state serverContext when present; it is
+          // never populated from client-trusted additionalData.
+          let oauthRole: unknown;
+
+          try {
+            const oauthState = await getOAuthState();
+            oauthRole = oauthState?.serverContext?.role;
+          } catch {
+            oauthRole = undefined;
+          }
+
+          if (isPublicUserRole(oauthRole)) {
+            role = oauthRole;
+          } else if (explicitRole !== undefined) {
+            if (!isPublicUserRole(explicitRole)) {
+              throw new APIError("BAD_REQUEST", {
+                code: "INVALID_ROLE",
+                message: "Role must be either NORMAL_USER or STORE_MANAGER.",
+              });
+            }
+
+            role = explicitRole;
           }
 
           return { data: { role } };
@@ -204,6 +231,7 @@ export const auth = betterAuth({
         before: async (user) => {
           if ("role" in user && user.role !== undefined) {
             throw new APIError("BAD_REQUEST", {
+              code: "ROLE_CHANGE_NOT_ALLOWED",
               message: "Role cannot be changed after registration.",
             });
           }
@@ -230,6 +258,7 @@ export const auth = betterAuth({
 
           if (user?.role === "STORE_MANAGER" && user.isActive === false) {
             throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_DEACTIVATED",
               message:
                 "This store manager account has been deactivated. Contact an administrator.",
             });
@@ -237,6 +266,11 @@ export const auth = betterAuth({
         },
       },
     },
+  },
+  onAPIError: {
+    // Failed OAuth callbacks (including missing/expired state) land on the
+    // login page, which shows a user-friendly error instead of an API page.
+    errorURL: "/login?oauth=error",
   },
   advanced: {
     useSecureCookies: isProduction,
@@ -246,6 +280,67 @@ export const auth = betterAuth({
       sameSite: isProduction ? "none" : "lax",
       path: "/",
     },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/social" && ctx.method === "POST") {
+        const body = ctx.body as
+          | { provider?: unknown; additionalData?: unknown }
+          | undefined;
+
+        if (body?.provider === "google") {
+          const additionalData = body.additionalData;
+          const requestedRole =
+            additionalData &&
+            typeof additionalData === "object" &&
+            !Array.isArray(additionalData)
+              ? (additionalData as Record<string, unknown>).role
+              : undefined;
+
+          if (
+            requestedRole !== undefined &&
+            !isPublicUserRole(requestedRole)
+          ) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Role must be either NORMAL_USER or STORE_MANAGER.",
+              code: "INVALID_ROLE",
+            });
+          }
+
+          // Persist the server-validated role in the OAuth state serverContext
+          // (not the client-controlled additionalData) so the callback/user
+          // creation hook can safely apply it to newly registered users.
+          await addOAuthServerContext({
+            role: isPublicUserRole(requestedRole)
+              ? requestedRole
+              : DEFAULT_USER_ROLE,
+          });
+        }
+
+        return;
+      }
+
+      if (ctx.path !== "/reset-password" || ctx.method !== "POST") {
+        return;
+      }
+
+      // Enforce the same password rules as registration for direct API callers.
+      const newPassword = (ctx.body as { newPassword?: unknown } | undefined)
+        ?.newPassword;
+
+      if (
+        typeof newPassword !== "string" ||
+        newPassword.length < 6 ||
+        !/[A-Z]/.test(newPassword) ||
+        !/[a-z]/.test(newPassword)
+      ) {
+        throw new APIError("BAD_REQUEST", {
+          message:
+            "Password must contain at least 6 characters, one uppercase letter, one lowercase letter.",
+          code: "INVALID_PASSWORD",
+        });
+      }
+    }),
   },
   plugins: [nextCookies()],
 });

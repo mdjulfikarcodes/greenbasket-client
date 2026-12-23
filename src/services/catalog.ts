@@ -9,6 +9,7 @@ import type {
   Order,
   OrderListResult,
   OrderStatus,
+  PaymentInitData,
   PaymentMethod,
   PaymentStatus,
   Product,
@@ -22,6 +23,10 @@ import type {
   TransactionListResult,
   UpdateCategoryInput,
 } from "@/types/catalog";
+import {
+  buildPaymentInitRequestBody,
+  parsePaymentInitData,
+} from "@/lib/payments";
 
 export type CatalogErrorCode =
   | "CONFIGURATION"
@@ -1186,6 +1191,55 @@ export async function createCustomerOrder(
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
     "Failed to place your order. Please try again."
+  );
+}
+
+/**
+ * Initializes an online payment session for one of the signed-in customer's
+ * PENDING ONLINE_PAYMENT orders via POST /api/payments/init. Only `{ orderId }`
+ * is sent; SSLCommerz credentials, amount, currency, customer identity, and
+ * payment status are owned by the backend. The response is validated before
+ * returning, including rejecting any non-HTTPS or non-SSLCommerz gateway URL.
+ */
+export async function initializeCustomerPayment(
+  orderId: string
+): Promise<PaymentInitData> {
+  const normalizedOrderId = orderId.trim();
+
+  if (!/^[0-9a-fA-F]{24}$/.test(normalizedOrderId)) {
+    throw new CatalogApiError(
+      "The order reference is invalid. Please try checkout again.",
+      "INVALID_RESPONSE"
+    );
+  }
+
+  return requestCatalog<PaymentInitData>(
+    "/payments/init",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: buildPaymentInitRequestBody(normalizedOrderId),
+    },
+    CATEGORY_NETWORK_MESSAGE,
+    (payload, status) => {
+      const parsed = parsePaymentInitData(payload, normalizedOrderId);
+
+      if (!parsed.ok) {
+        const message =
+          parsed.reason === "UNSAFE_GATEWAY_URL"
+            ? "The payment gateway returned an unsafe redirect URL. Redirect was blocked."
+            : parsed.reason === "ORDER_MISMATCH"
+              ? "The payment API returned a mismatched order reference."
+              : "The payment API returned an unexpected response format.";
+
+        throw new CatalogApiError(message, "INVALID_RESPONSE", status);
+      }
+
+      return parsed.data;
+    },
+    "Failed to initialize online payment. Please try again."
   );
 }
 

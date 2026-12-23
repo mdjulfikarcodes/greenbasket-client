@@ -1,11 +1,20 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import {
+  Banknote,
+  CheckCircle2,
+  CreditCard,
   ImageOff,
   Loader2,
   MapPin,
@@ -22,14 +31,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCart } from "@/hooks/useCatalog";
 import { getAuthErrorMessage } from "@/lib/auth-utils";
-import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/orders";
+import { ORDER_STATUS_LABELS } from "@/lib/orders";
+import {
+  getPaymentRedirectUrl,
+  PAYMENT_METHOD_OPTIONS,
+} from "@/lib/payments";
 import { formatProductPrice } from "@/lib/products";
 import { useCartContext } from "@/providers/CartProvider";
-import { createCustomerOrder } from "@/services/catalog";
+import {
+  createCustomerOrder,
+  initializeCustomerPayment,
+} from "@/services/catalog";
 import type { CartItem, PaymentMethod } from "@/types/catalog";
 
 const DEFAULT_PAYMENT_METHOD: PaymentMethod = "CASH_ON_DELIVERY";
 const DELIVERY_CONTACT_NUMBER_PATTERN = /^(?=.*\d)[+0-9(][0-9+\-(). ]{4,29}$/;
+
+type SubmitStage =
+  | "idle"
+  | "creating-order"
+  | "initializing-payment"
+  | "redirecting";
+
+interface PendingOnlineOrder {
+  _id: string;
+  orderNumber: string;
+}
 
 export interface CheckoutFormValues {
   customerName: string;
@@ -220,9 +247,34 @@ export default function CustomerCheckoutPage() {
   const { refreshCart } = useCartContext();
   const [values, setValues] = useState<CheckoutFormValues>(EMPTY_VALUES);
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>(DEFAULT_PAYMENT_METHOD);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
+  const [pendingOnlineOrder, setPendingOnlineOrder] =
+    useState<PendingOnlineOrder | null>(null);
   const isSubmittingRef = useRef(false);
+
+  const isSubmitting = submitStage !== "idle";
+  const isLocked = isSubmitting || pendingOnlineOrder !== null;
+  const selectedPaymentOption =
+    PAYMENT_METHOD_OPTIONS.find(
+      (option) => option.value === paymentMethod
+    ) ?? PAYMENT_METHOD_OPTIONS[0];
+  const submitLabel =
+    submitStage === "creating-order"
+      ? "Creating Order..."
+      : submitStage === "initializing-payment"
+        ? pendingOnlineOrder
+          ? "Retrying Payment..."
+          : "Starting Payment..."
+        : submitStage === "redirecting"
+          ? "Redirecting to Payment..."
+          : pendingOnlineOrder
+            ? "Retry Online Payment"
+            : paymentMethod === "ONLINE_PAYMENT"
+              ? "Continue to Payment"
+              : "Place Order";
 
   const items = cart?.items ?? [];
   const subtotal = cart?.subtotal ?? 0;
@@ -240,12 +292,27 @@ export default function CustomerCheckoutPage() {
   function fieldProps(field: CheckoutField) {
     return {
       id: FIELD_IDS[field],
-      disabled: isSubmitting,
+      disabled: isLocked,
       "aria-invalid": Boolean(errors[field]),
       "aria-describedby": errors[field]
         ? `${FIELD_IDS[field]}-error`
         : undefined,
     };
+  }
+
+  async function redirectToPaymentGateway(orderId: string) {
+    setSubmitStage("initializing-payment");
+    const payment = await initializeCustomerPayment(orderId);
+    const gatewayUrl = getPaymentRedirectUrl(payment);
+
+    if (!gatewayUrl) {
+      throw new Error(
+        "The payment gateway returned an unsafe redirect URL. Redirect was blocked."
+      );
+    }
+
+    setSubmitStage("redirecting");
+    window.location.assign(gatewayUrl);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -267,18 +334,34 @@ export default function CustomerCheckoutPage() {
     }
 
     isSubmittingRef.current = true;
-    setIsSubmitting(true);
     setSubmitError(null);
+    setSubmitStage("creating-order");
+    let pendingOrderForRetry = pendingOnlineOrder;
 
     try {
+      if (pendingOrderForRetry) {
+        await redirectToPaymentGateway(pendingOrderForRetry._id);
+        return;
+      }
+
       const order = await createCustomerOrder({
         deliveryInfo: {
           customerName: values.customerName.trim(),
           contactNumber: values.contactNumber.trim(),
           address: values.address.trim(),
         },
-        paymentMethod: DEFAULT_PAYMENT_METHOD,
+        paymentMethod,
       });
+
+      if (paymentMethod === "ONLINE_PAYMENT") {
+        pendingOrderForRetry = {
+          _id: order._id,
+          orderNumber: order.orderNumber,
+        };
+        setPendingOnlineOrder(pendingOrderForRetry);
+        await redirectToPaymentGateway(order._id);
+        return;
+      }
 
       toast.success("Order placed successfully.", {
         description: `Order ${order.orderNumber} • ${formatProductPrice(order.totalPayable)} • ${ORDER_STATUS_LABELS[order.orderStatus]} • Payment ${order.paymentStatus}`,
@@ -287,16 +370,33 @@ export default function CustomerCheckoutPage() {
       router.push("/dashboard/customer/orders");
       router.refresh();
     } catch (caughtError) {
-      const message = getAuthErrorMessage(
+      const baseMessage = getAuthErrorMessage(
         caughtError,
-        "Failed to place your order. Please try again."
+        pendingOrderForRetry
+          ? "Online payment could not be started. Please try again."
+          : "Failed to place your order. Please try again."
       );
+      const message = pendingOrderForRetry
+        ? `Order ${pendingOrderForRetry.orderNumber} was created, but payment could not be started. ${baseMessage}`
+        : baseMessage;
       setSubmitError(message);
       toast.error(message);
       isSubmittingRef.current = false;
-      setIsSubmitting(false);
+      setSubmitStage("idle");
     }
   }
+
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        isSubmittingRef.current = false;
+        setSubmitStage("idle");
+      }
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
 
   return (
     <div className="w-full space-y-6">
@@ -308,8 +408,8 @@ export default function CustomerCheckoutPage() {
           Checkout
         </h2>
         <p className="text-sm text-neutral-600">
-          Provide your delivery information and review your order before
-          placing it.
+          Provide your delivery information, choose a payment method, and
+          review your order before placing it.
         </p>
       </div>
 
@@ -441,6 +541,99 @@ export default function CustomerCheckoutPage() {
 
             <Card className="border-0 py-0 shadow-sm ring-1 ring-neutral-200/80">
               <div className="space-y-4 p-5 sm:p-6">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <CreditCard className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-semibold text-neutral-900">
+                      Payment Method
+                    </h3>
+                    <p className="text-sm text-neutral-600">
+                      Choose how you want to pay for this order.
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  role="radiogroup"
+                  aria-label="Payment Method"
+                  className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+                >
+                  {PAYMENT_METHOD_OPTIONS.map((option) => {
+                    const isSelected = paymentMethod === option.value;
+                    const PaymentIcon =
+                      option.value === "CASH_ON_DELIVERY"
+                        ? Banknote
+                        : CreditCard;
+
+                    return (
+                      <label
+                        key={option.value}
+                        className={cn(
+                          "relative flex cursor-pointer flex-col gap-1.5 rounded-xl border p-3.5 transition-all duration-200",
+                          isSelected
+                            ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                            : "border-neutral-200 bg-white hover:border-primary/40 hover:bg-neutral-50/70",
+                          isLocked && "cursor-not-allowed opacity-70"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value={option.value}
+                          checked={isSelected}
+                          disabled={isLocked}
+                          onChange={() => {
+                            setPaymentMethod(option.value);
+                            setSubmitError(null);
+                          }}
+                          className="sr-only"
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2 text-sm font-semibold text-neutral-900">
+                            <PaymentIcon
+                              className={cn(
+                                "size-4 transition-colors duration-200",
+                                isSelected
+                                  ? "text-primary"
+                                  : "text-neutral-500"
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span>{option.title}</span>
+                          </span>
+                          {isSelected ? (
+                            <CheckCircle2
+                              className="size-4 shrink-0 text-primary"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                        </div>
+                        <p className="text-xs leading-relaxed text-neutral-500">
+                          {option.description}
+                        </p>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {pendingOnlineOrder ? (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
+                    Order{" "}
+                    <span className="font-semibold">
+                      {pendingOnlineOrder.orderNumber}
+                    </span>{" "}
+                    was created with Online Payment. Delivery details and
+                    payment method are locked while you retry starting the
+                    payment session for that order.
+                  </p>
+                ) : null}
+              </div>
+            </Card>
+
+            <Card className="border-0 py-0 shadow-sm ring-1 ring-neutral-200/80">
+              <div className="space-y-4 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-base font-semibold text-neutral-900">
                     Cart Items
@@ -549,11 +742,12 @@ export default function CustomerCheckoutPage() {
                     <span className="font-semibold text-neutral-800">
                       Payment Method:
                     </span>{" "}
-                    {PAYMENT_METHOD_LABELS[DEFAULT_PAYMENT_METHOD]}
+                    {selectedPaymentOption.title}
                   </p>
                   <p className="mt-1">
-                    Online payment is not available yet. Payment status remains
-                    Pending.
+                    {paymentMethod === "ONLINE_PAYMENT"
+                      ? "You will continue to the secure SSLCommerz gateway after your order is created. Your cart is kept until the backend verifies payment."
+                      : "Pay in cash when your order is delivered. Payment status remains Pending until collection."}
                   </p>
                 </div>
 
@@ -577,7 +771,7 @@ export default function CustomerCheckoutPage() {
                   ) : (
                     <ShoppingBag className="size-4" aria-hidden="true" />
                   )}
-                  {isSubmitting ? "Placing Order…" : "Place Order"}
+                  {submitLabel}
                 </Button>
               </div>
             </Card>
