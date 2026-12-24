@@ -6,6 +6,7 @@ import {
   PackagePlus,
   Settings,
   ShoppingCart,
+  Sparkles,
   Store,
   Tags,
   UserCog,
@@ -76,6 +77,11 @@ export const DASHBOARD_NAV_ITEMS: Record<AppRole, DashboardNavItem[]> = {
       label: "Overview",
       href: "/dashboard/customer",
       icon: LayoutDashboard,
+    },
+    {
+      label: "AI Assistant",
+      href: "/dashboard/customer/assistant",
+      icon: Sparkles,
     },
     {
       label: "My Cart",

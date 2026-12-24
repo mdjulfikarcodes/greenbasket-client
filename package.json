@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/payments.test.mjs"
+    "test": "node --test tests/payments.test.mjs tests/grocery-assistant.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
