@@ -52,6 +52,9 @@ function ChartPanel({
   chart: DashboardChartPanel;
   isLoading?: boolean;
 }) {
+  const chartData = chart.data ?? [];
+  const hasData = chartData.some((point) => point.value > 0);
+
   return (
     <Card className="border-0 shadow-sm ring-1 ring-neutral-200/80">
       <CardHeader>
@@ -74,19 +77,19 @@ function ChartPanel({
               />
             ))}
           </div>
-        ) : chart.data && chart.data.length > 0 ? (
-          <BarChart data={chart.data} />
+        ) : hasData ? (
+          <BarChart data={chartData} />
         ) : (
           <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-200 bg-neutral-50/60 px-4 text-center">
             <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
               <TrendingUp className="size-5" />
             </span>
             <p className="text-sm font-medium text-neutral-700">
-              No analytics data available yet
+              No activity in the last 7 days
             </p>
             <p className="max-w-sm text-xs leading-relaxed text-neutral-500">
-              Chart analytics will appear here once the dashboard overview API
-              provides chart series data.
+              Chart trends will appear here once orders are recorded during this
+              period.
             </p>
           </div>
         )}
@@ -106,7 +109,7 @@ export function DashboardCharts({
           Analytics
         </h2>
         <p className="text-sm text-neutral-500">
-          Visual insights prepared for backend analytics data.
+          Live trends over the last 7 days.
         </p>
       </div>
 

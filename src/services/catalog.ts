@@ -91,9 +91,17 @@ async function requestCatalog<T>(
   init: RequestInit,
   networkMessage: string,
   parseResponse: (payload: unknown, status: number) => T,
-  fallbackMessage?: string
+  fallbackMessage?: string,
+  options?: { sameOrigin?: boolean }
 ): Promise<T> {
-  const requestUrl = `${getApiBaseUrl()}${path}`;
+  // Same-origin requests go to the Next.js proxy under /api (used by the
+  // authenticated cart, customer order, payment-init, and admin
+  // store/store-manager/transaction endpoints) so the browser sends the
+  // frontend-hosted Better Auth session cookie; the proxy forwards it to
+  // the backend server-side.
+  const requestUrl = options?.sameOrigin
+    ? `/api${path}`
+    : `${getApiBaseUrl()}${path}`;
   let response: Response;
 
   try {
@@ -489,7 +497,9 @@ export async function createProduct(
       body: JSON.stringify(body),
     },
     "Unable to reach the GreenBasket API. Please check your connection and try again.",
-    parseProductResponse
+    parseProductResponse,
+    undefined,
+    { sameOrigin: true }
   );
 }
 
@@ -561,7 +571,8 @@ export async function createCategory(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseCategoryResponse,
-    "Failed to create the category. Please try again."
+    "Failed to create the category. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -584,7 +595,8 @@ export async function updateCategory(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseCategoryResponse,
-    "Failed to update the category. Please try again."
+    "Failed to update the category. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -608,7 +620,8 @@ export async function deleteCategory(categoryId: string): Promise<void> {
         );
       }
     },
-    "Failed to delete the category. Please try again."
+    "Failed to delete the category. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -721,7 +734,8 @@ export async function getStores(): Promise<Store[]> {
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
     parseStoreListResponse,
-    "Failed to load stores. Please try again."
+    "Failed to load stores. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -748,7 +762,8 @@ export async function getStoreManagers(): Promise<StoreManagerProfile[]> {
         .map(normalizeStoreManagerProfile)
         .filter((manager): manager is StoreManagerProfile => manager !== null);
     },
-    "Failed to load store managers. Please try again."
+    "Failed to load store managers. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -780,7 +795,8 @@ export async function createStore(input: CreateStoreInput): Promise<Store> {
     },
     CATEGORY_NETWORK_MESSAGE,
     parseStoreResponse,
-    "Failed to create the store. Please try again."
+    "Failed to create the store. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -806,7 +822,8 @@ export async function assignStoreManager(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseStoreResponse,
-    "Failed to assign the store manager. Please try again."
+    "Failed to assign the store manager. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -838,7 +855,8 @@ export async function updateProduct(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseProductResponse,
-    "Failed to update the product. Please try again."
+    "Failed to update the product. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -862,7 +880,8 @@ export async function deleteProduct(productId: string): Promise<void> {
         );
       }
     },
-    "Failed to delete the product. Please try again."
+    "Failed to delete the product. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -910,7 +929,8 @@ async function setStoreManagerActive(
     parseStoreManagerResponse,
     isActive
       ? "Failed to activate the store manager account. Please try again."
-      : "Failed to deactivate the store manager account. Please try again."
+      : "Failed to deactivate the store manager account. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1143,7 +1163,8 @@ export async function getCustomerOrders(
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
     (payload, status) => parseOrderListResponse(payload, status, page, limit),
-    "Failed to load your orders. Please try again."
+    "Failed to load your orders. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1158,7 +1179,8 @@ export async function getCustomerOrder(orderId: string): Promise<Order> {
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
-    "Failed to load the order details. Please try again."
+    "Failed to load the order details. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1190,7 +1212,8 @@ export async function createCustomerOrder(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
-    "Failed to place your order. Please try again."
+    "Failed to place your order. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1239,7 +1262,8 @@ export async function initializeCustomerPayment(
 
       return parsed.data;
     },
-    "Failed to initialize online payment. Please try again."
+    "Failed to initialize online payment. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1260,7 +1284,8 @@ export async function cancelCustomerOrder(orderId: string): Promise<Order> {
     },
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
-    "Failed to cancel the order. Please try again."
+    "Failed to cancel the order. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1285,7 +1310,8 @@ export async function getStoreManagerOrders(
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
     (payload, status) => parseOrderListResponse(payload, status, page, limit),
-    "Failed to load orders. Please try again."
+    "Failed to load orders. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1302,7 +1328,8 @@ export async function getStoreManagerOrder(
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
-    "Failed to load the order. Please try again."
+    "Failed to load the order. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1328,7 +1355,8 @@ export async function updateStoreManagerOrderStatus(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseOrderResponse,
-    "Failed to update the order status. Please try again."
+    "Failed to update the order status. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1510,7 +1538,8 @@ export async function getAdminTransactions(
     CATEGORY_NETWORK_MESSAGE,
     (payload, status) =>
       parseTransactionListResponse(payload, status, page, limit),
-    "Failed to load transactions. Please try again."
+    "Failed to load transactions. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1527,7 +1556,8 @@ export async function getAdminTransaction(
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
     parseTransactionResponse,
-    "Failed to load the transaction details. Please try again."
+    "Failed to load the transaction details. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1644,8 +1674,9 @@ function parseCartResponse(payload: unknown, status: number): Cart {
 
 /**
  * Fetches the signed-in customer's cart via GET /api/cart. Requires an
- * authenticated NORMAL_USER session (credentials are sent with the
- * request); the backend scopes the cart to the session customer.
+ * authenticated NORMAL_USER session. The request goes to the same-origin
+ * Next.js cart proxy, which forwards the session cookie to the backend;
+ * the backend scopes the cart to the session customer.
  */
 export async function getCart(): Promise<Cart> {
   return requestCatalog<Cart>(
@@ -1653,7 +1684,8 @@ export async function getCart(): Promise<Cart> {
     { method: "GET" },
     CATEGORY_NETWORK_MESSAGE,
     parseCartResponse,
-    "Failed to load your cart. Please try again."
+    "Failed to load your cart. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1678,7 +1710,8 @@ export async function updateCartItem(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseCartResponse,
-    "Failed to update the cart item quantity. Please try again."
+    "Failed to update the cart item quantity. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1693,7 +1726,8 @@ export async function removeCartItem(productId: string): Promise<Cart> {
     { method: "DELETE" },
     CATEGORY_NETWORK_MESSAGE,
     parseCartResponse,
-    "Failed to remove the cart item. Please try again."
+    "Failed to remove the cart item. Please try again.",
+    { sameOrigin: true }
   );
 }
 
@@ -1719,6 +1753,7 @@ export async function addCartItem(
     },
     CATEGORY_NETWORK_MESSAGE,
     parseCartResponse,
-    "Failed to add the product to your cart. Please try again."
+    "Failed to add the product to your cart. Please try again.",
+    { sameOrigin: true }
   );
 }

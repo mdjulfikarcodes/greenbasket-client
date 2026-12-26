@@ -1,28 +1,14 @@
-import {
-  GroceryAssistantError,
-  requestGroceryAssistant,
-} from "@/lib/grocery-assistant";
+import { requestGroceryAssistant } from "@/lib/grocery-assistant";
 import type { GroceryAssistantData } from "@/types/assistant";
 
 /**
- * Sends one message to POST /api/ai/grocery-assistant for the signed-in
- * customer. The Better Auth session cookie is forwarded with
- * `credentials: "include"`; no customer ID, API key, or other secret is sent.
+ * Sends one message to the same-origin Next.js proxy route
+ * POST /api/ai/grocery-assistant (see src/lib/backend-proxy.ts), which
+ * forwards the signed-in customer's session cookie to the backend. No
+ * customer ID, API key, or other secret is sent.
  */
 export function sendGroceryAssistantMessage(
   message: string
 ): Promise<GroceryAssistantData> {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "") ?? "";
-
-  if (!baseUrl) {
-    return Promise.reject(
-      new GroceryAssistantError(
-        "The backend API URL is not configured.",
-        "CONFIGURATION"
-      )
-    );
-  }
-
-  return requestGroceryAssistant(message, { baseUrl });
+  return requestGroceryAssistant(message, { baseUrl: "/api" });
 }

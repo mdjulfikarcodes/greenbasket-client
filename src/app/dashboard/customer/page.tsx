@@ -46,11 +46,11 @@ interface StatDefinition {
 const CUSTOMER_CHART_PANELS: DashboardChartPanel[] = [
   {
     title: "Order Activity",
-    description: "Review how your GreenBasket orders change over time.",
+    description: "Your daily order activity over the last 7 days.",
   },
   {
     title: "Spending Overview",
-    description: "Track your order totals and spending patterns over time.",
+    description: "Your daily paid spending over the last 7 days.",
   },
 ];
 
@@ -236,7 +236,7 @@ export default function CustomerDashboardPage() {
           </Card>
 
           <DashboardCharts
-            charts={CUSTOMER_CHART_PANELS}
+            charts={data?.charts ?? CUSTOMER_CHART_PANELS}
             isLoading={isLoading}
           />
         </>

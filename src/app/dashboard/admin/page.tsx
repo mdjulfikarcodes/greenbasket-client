@@ -26,9 +26,11 @@ import type {
   DashboardChartPanel,
 } from "@/types/dashboard";
 
+type AdminNumericStatKey = Exclude<keyof AdminDashboardOverview, "charts">;
+
 interface StatDefinition {
   title: string;
-  key: keyof AdminDashboardOverview;
+  key: AdminNumericStatKey;
   icon: LucideIcon;
   format?: "number" | "currency";
   currency?: StatCurrency;
@@ -53,12 +55,12 @@ const ADMIN_STAT_DEFINITIONS: StatDefinition[] = [
 
 const ADMIN_CHARTS: DashboardChartPanel[] = [
   {
-    title: "Order & Revenue Analytics",
-    description: "Track marketplace order volume and revenue performance over time.",
+    title: "Order Trend",
+    description: "Daily marketplace order volume over the last 7 days.",
   },
   {
-    title: "Marketplace Distribution",
-    description: "Compare stores, products, and account activity across GreenBasket.",
+    title: "Sales Trend",
+    description: "Daily paid marketplace sales over the last 7 days.",
   },
 ];
 
@@ -117,7 +119,10 @@ export default function AdminDashboardPage() {
                 : null}
           </section>
 
-          <DashboardCharts charts={ADMIN_CHARTS} isLoading={isLoading} />
+          <DashboardCharts
+            charts={data?.charts ?? ADMIN_CHARTS}
+            isLoading={isLoading}
+          />
         </>
       )}
     </div>

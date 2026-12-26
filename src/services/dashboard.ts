@@ -1,6 +1,8 @@
 import type {
   AdminDashboardOverview,
   CustomerDashboardOverview,
+  DashboardChartPoint,
+  DashboardChartSeriesPanel,
   RecentCustomerOrder,
   StoreManagerDashboardOverview,
 } from "@/types/dashboard";
@@ -38,6 +40,64 @@ type OverviewPayloadParser<T> = (
   status: number
 ) => T;
 
+function isNonNegativeFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function parseChartPoint(
+  point: unknown,
+  invalid: () => DashboardOverviewError
+): DashboardChartPoint {
+  if (!isRecord(point)) {
+    throw invalid();
+  }
+
+  const { label, value } = point;
+
+  if (
+    typeof label !== "string" ||
+    !label.trim() ||
+    !isNonNegativeFiniteNumber(value)
+  ) {
+    throw invalid();
+  }
+
+  return { label, value };
+}
+
+function parseCharts(
+  payload: Record<string, unknown>,
+  invalid: () => DashboardOverviewError
+): DashboardChartSeriesPanel[] {
+  if (!Array.isArray(payload.charts) || payload.charts.length === 0) {
+    throw invalid();
+  }
+
+  return payload.charts.map((panel) => {
+    if (!isRecord(panel)) {
+      throw invalid();
+    }
+
+    const { title, description, data } = panel;
+
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof description !== "string" ||
+      !description.trim() ||
+      !Array.isArray(data)
+    ) {
+      throw invalid();
+    }
+
+    return {
+      title,
+      description,
+      data: data.map((point) => parseChartPoint(point, invalid)),
+    };
+  });
+}
+
 const ADMIN_OVERVIEW_FIELDS = [
   "totalCustomers",
   "totalStoreManagers",
@@ -49,6 +109,14 @@ const ADMIN_OVERVIEW_FIELDS = [
   "totalRevenue",
 ] as const;
 
+function invalidAdminOverview(status: number): DashboardOverviewError {
+  return new DashboardOverviewError(
+    "The admin overview API returned an incomplete or invalid statistics response.",
+    "INVALID_RESPONSE",
+    status
+  );
+}
+
 function parseAdminOverview(
   payload: Record<string, unknown>,
   status: number
@@ -59,17 +127,16 @@ function parseAdminOverview(
     const value = payload[field];
 
     if (typeof value !== "number" || !Number.isFinite(value)) {
-      throw new DashboardOverviewError(
-        "The admin overview API returned an incomplete or invalid statistics response.",
-        "INVALID_RESPONSE",
-        status
-      );
+      throw invalidAdminOverview(status);
     }
 
     stats[field] = value;
   }
 
-  return stats;
+  return {
+    ...stats,
+    charts: parseCharts(payload, () => invalidAdminOverview(status)),
+  };
 }
 
 const STORE_MANAGER_OVERVIEW_FIELDS = [
@@ -88,22 +155,30 @@ function parseStoreManagerOverview(
   status: number
 ): StoreManagerDashboardOverview {
   const stats: Partial<Record<(typeof STORE_MANAGER_OVERVIEW_FIELDS)[number], number>> = {};
+  const invalid = () =>
+    new DashboardOverviewError(
+      "The store manager overview API returned an incomplete or invalid statistics response.",
+      "INVALID_RESPONSE",
+      status
+    );
 
   for (const field of STORE_MANAGER_OVERVIEW_FIELDS) {
     const value = payload[field];
 
     if (typeof value !== "number" || !Number.isFinite(value)) {
-      throw new DashboardOverviewError(
-        "The store manager overview API returned an incomplete or invalid statistics response.",
-        "INVALID_RESPONSE",
-        status
-      );
+      throw invalid();
     }
 
     stats[field] = value;
   }
 
-  return stats as StoreManagerDashboardOverview;
+  return {
+    ...(stats as Record<
+      (typeof STORE_MANAGER_OVERVIEW_FIELDS)[number],
+      number
+    >),
+    charts: parseCharts(payload, invalid),
+  };
 }
 
 const CUSTOMER_OVERVIEW_FIELDS = [
@@ -171,26 +246,40 @@ function parseCustomerOverview(
     .slice(0, RECENT_CUSTOMER_ORDERS_LIMIT)
     .map((order) => parseRecentCustomerOrder(order, status));
 
-  return { ...stats, recentOrders };
+  return {
+    ...stats,
+    recentOrders,
+    charts: parseCharts(payload, () => invalidCustomerOverview(status)),
+  };
+}
+
+async function readErrorMessage(response: Response): Promise<string | null> {
+  try {
+    const payload: unknown = await response.json();
+
+    if (isRecord(payload) && typeof payload.message === "string") {
+      const message = payload.message.trim();
+      return message.length > 0 ? message : null;
+    }
+  } catch {
+    // Ignore non-JSON error bodies and fall back to the generic message.
+  }
+
+  return null;
 }
 
 async function requestDashboardOverview<T>(
   path: string,
   parse?: OverviewPayloadParser<T>
 ): Promise<T> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
-
-  if (!baseUrl) {
-    throw new DashboardOverviewError(
-      "The backend API URL is not configured.",
-      "CONFIGURATION"
-    );
-  }
-
   let response: Response;
 
   try {
-    response = await fetch(`${baseUrl}${path}`, {
+    // Same-origin Next.js proxy route (/api/dashboard/...): the browser
+    // sends the frontend-hosted Better Auth session cookie, and the proxy
+    // forwards it to the backend, whose role checks remain authoritative.
+    // Direct cross-origin calls would arrive without the cookie (401).
+    response = await fetch(`/api${path}`, {
       method: "GET",
       credentials: "include",
       cache: "no-store",
@@ -214,8 +303,14 @@ async function requestDashboardOverview<T>(
   }
 
   if (response.status === 401 || response.status === 403) {
+    // Surface the backend's specific authorization reason (for example a
+    // STORE_MANAGER account with no assigned store) without changing the
+    // authoritative backend status/role checks.
+    const backendMessage = await readErrorMessage(response);
+
     throw new DashboardOverviewError(
-      "Your session is not authorized to load this dashboard overview.",
+      backendMessage ??
+        "Your session is not authorized to load this dashboard overview.",
       "UNAUTHORIZED",
       response.status
     );

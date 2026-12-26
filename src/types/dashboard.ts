@@ -35,6 +35,7 @@ export interface AdminDashboardOverview {
   pendingOrders: number;
   deliveredOrders: number;
   totalRevenue: number;
+  charts: DashboardChartSeriesPanel[];
 }
 
 export interface StoreManagerDashboardOverview {
@@ -46,6 +47,7 @@ export interface StoreManagerDashboardOverview {
   pendingOrders: number;
   completedOrders: number;
   totalSales: number;
+  charts: DashboardChartSeriesPanel[];
 }
 
 export interface CustomerDashboardOverview {
@@ -54,6 +56,7 @@ export interface CustomerDashboardOverview {
   completedOrders: number;
   cancelledOrders: number;
   recentOrders: RecentCustomerOrder[];
+  charts: DashboardChartSeriesPanel[];
 }
 
 export interface DashboardChartPoint {
@@ -65,4 +68,9 @@ export interface DashboardChartPanel {
   title: string;
   description?: string;
   data?: DashboardChartPoint[];
+}
+
+export interface DashboardChartSeriesPanel extends DashboardChartPanel {
+  description: string;
+  data: DashboardChartPoint[];
 }

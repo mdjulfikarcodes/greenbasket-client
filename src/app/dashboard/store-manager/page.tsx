@@ -25,9 +25,14 @@ import type {
   StoreManagerDashboardOverview,
 } from "@/types/dashboard";
 
+type StoreManagerNumericStatKey = Exclude<
+  keyof StoreManagerDashboardOverview,
+  "charts"
+>;
+
 interface StatDefinition {
   title: string;
-  key: keyof StoreManagerDashboardOverview;
+  key: StoreManagerNumericStatKey;
   icon: LucideIcon;
   format?: "number" | "currency";
 }
@@ -54,12 +59,12 @@ const STORE_MANAGER_STAT_DEFINITIONS: StatDefinition[] = [
 
 const STORE_MANAGER_CHARTS: DashboardChartPanel[] = [
   {
-    title: "Sales Analytics",
-    description: "Track store sales performance and order trends over time.",
+    title: "Order Trend",
+    description: "Daily order volume for your assigned store over the last 7 days.",
   },
   {
-    title: "Inventory Overview",
-    description: "Monitor product availability, low stock, and stock movement.",
+    title: "Sales Trend",
+    description: "Daily paid sales for your assigned store over the last 7 days.",
   },
 ];
 
@@ -121,7 +126,7 @@ export default function StoreManagerDashboardPage() {
           </section>
 
           <DashboardCharts
-            charts={STORE_MANAGER_CHARTS}
+            charts={data?.charts ?? STORE_MANAGER_CHARTS}
             isLoading={isLoading}
           />
         </>

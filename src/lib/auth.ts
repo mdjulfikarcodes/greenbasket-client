@@ -9,7 +9,11 @@ import {
 import { ObjectId } from "mongodb";
 
 import { getGoogleOAuthConfig } from "@/lib/auth-config";
-import { getDb, getMongoClient } from "@/lib/db";
+import {
+  ensureDatabaseConnection,
+  getDb,
+  getMongoClient,
+} from "@/lib/db";
 import { sendPasswordResetEmail } from "@/lib/email";
 
 // Server-only Better Auth configuration hosted by Next.js.
@@ -140,16 +144,66 @@ const googleOAuthConfig = getGoogleOAuthConfig();
 
 export const isGoogleAuthEnabled = googleOAuthConfig !== null;
 
+// Wrap every async adapter operation so it first ensures the shared MongoDB
+// connection is established (and can recover from a previously failed
+// serverless connect attempt). Validation that happens before a database
+// operation (origin check, email/password format, etc.) still runs in Better
+// Auth without touching MongoDB.
+const MONGO_ADAPTER_DB_METHODS = new Set([
+  "create",
+  "findOne",
+  "findMany",
+  "count",
+  "update",
+  "updateMany",
+  "delete",
+  "deleteMany",
+  "consumeOne",
+  "incrementOne",
+  "transaction",
+  "createSchema",
+]);
+
+function createResilientMongoAdapter(): ReturnType<typeof mongodbAdapter> {
+  const adapterFactory = mongodbAdapter(getDb(), {
+    client: getMongoClient(),
+    // Standalone/local MongoDB deployments do not support multi-document transactions.
+    transaction: false,
+  });
+
+  return (options) => {
+    const adapter = adapterFactory(options);
+
+    return new Proxy(adapter, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+
+        if (
+          typeof value !== "function" ||
+          typeof property !== "string" ||
+          !MONGO_ADAPTER_DB_METHODS.has(property)
+        ) {
+          return typeof value === "function" ? value.bind(target) : value;
+        }
+
+        return async (...args: unknown[]) => {
+          await ensureDatabaseConnection();
+          return (value as (...methodArgs: unknown[]) => Promise<unknown>).apply(
+            target,
+            args
+          );
+        };
+      },
+    });
+  };
+}
+
 export const auth = betterAuth({
   baseURL: betterAuthUrl,
   basePath: "/api/auth",
   secret: betterAuthSecret,
   trustedOrigins,
-  database: mongodbAdapter(getDb(), {
-    client: getMongoClient(),
-    // Standalone/local MongoDB deployments do not support multi-document transactions.
-    transaction: false,
-  }),
+  database: createResilientMongoAdapter(),
   emailAndPassword: {
     enabled: true,
     // Matches the minimum password length validated by the frontend.
@@ -248,6 +302,8 @@ export const auth = betterAuth({
           if (!userId) {
             return;
           }
+
+          await ensureDatabaseConnection();
 
           const user = await getDb()
             .collection<AuthUserActivationRecord>(AUTH_USER_COLLECTION)

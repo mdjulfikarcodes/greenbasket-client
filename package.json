@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/payments.test.mjs tests/grocery-assistant.test.mjs"
+    "test": "node --test tests/payments.test.mjs tests/grocery-assistant.test.mjs tests/dashboard-proxy.test.mjs tests/admin-store-proxy.test.mjs tests/admin-transactions-proxy.test.mjs tests/store-manager-orders-proxy.test.mjs tests/products-proxy.test.mjs tests/catalog-admin-proxy.test.mjs tests/db-resilience.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

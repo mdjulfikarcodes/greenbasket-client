@@ -54,6 +54,24 @@ export function getMongoClient(): MongoClient {
 }
 
 /**
+ * Connects the shared MongoClient before it is used.
+ *
+ * The MongoDB driver's lazy auto-connect leaves the client's topology closed
+ * when the initial connection attempt fails (for example a serverless cold
+ * start that cannot reach Atlas within the server-selection window). Calling
+ * an operation on that same cached client afterwards fails permanently with
+ * MongoTopologyClosedError. Explicitly calling connect() lets the driver
+ * create a fresh topology on the next request after a failed attempt, so a
+ * transient outage never poisons the warm serverless instance.
+ */
+export async function ensureDatabaseConnection(): Promise<MongoClient> {
+  const client = getMongoClient();
+
+  await client.connect();
+  return client;
+}
+
+/**
  * Returns the database in MONGODB_URI, or "greenbasket" when the
  * connection string does not include a database name. This matches the
  * database name resolution used by the Express backend so both auth
