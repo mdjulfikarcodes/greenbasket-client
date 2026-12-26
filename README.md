@@ -52,7 +52,7 @@ Use the exact variable names referenced in the project. Never commit secrets or 
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open https://greenbasket-client-one.vercel.app/.
 
 Start the backend on port 5000 and ensure the frontend API URL points to it.
 
