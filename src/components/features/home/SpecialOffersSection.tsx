@@ -21,6 +21,7 @@ export function SpecialOffersSection() {
     error,
     refetch,
   } = useSpecialOfferProducts(SPECIAL_OFFERS_PRODUCTS_LIMIT);
+
   const items = products ?? [];
 
   return (
@@ -92,7 +93,10 @@ export function SpecialOffersSection() {
           ) : (
             <div className="grid auto-rows-fr grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {items.map((product) => (
-                <SpecialOfferProductCard key={product._id} product={product} />
+                <SpecialOfferProductCard
+                  key={product._id}
+                  product={product}
+                />
               ))}
             </div>
           )}

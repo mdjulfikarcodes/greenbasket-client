@@ -13,8 +13,6 @@ import {
 } from "@/lib/products";
 import type { Product } from "@/types/catalog";
 
-const SPECIAL_OFFER_SHOP_HREF = "/shop";
-
 export interface SpecialOfferProductCardProps {
   product: Product;
 }
@@ -104,13 +102,13 @@ export function SpecialOfferProductCard({
           </div>
 
           <Link
-            href={SPECIAL_OFFER_SHOP_HREF}
+            href={`/shop/${product._id}`}
             className={cn(
               buttonVariants({ size: "default" }),
               "group/cta h-10 w-full gap-2 rounded-xl text-sm font-semibold shadow-xs"
             )}
           >
-            Shop Now
+            View Details
             <ArrowRight className="size-4 transition-transform duration-200 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" />
           </Link>
         </div>
